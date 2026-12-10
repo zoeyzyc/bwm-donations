@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root{
+    --bg:#f6f5f2; --card:#fff; --text:#1f1f1d; --muted:#5f5e5a; --faint:#8a8984;
+    --line:#e3e1da; --accent:#185FA5; --accent-bg:#e6f1fb; --danger:#a32d2d; --danger-bg:#fcebeb;
+    --ok:#0f6e56; --radius:12px; --warn:#854F0B; --warn-bg:#FAEEDA; --warn-line:#EF9F27;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-text-size-adjust:100%}
+  button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+  #app{max-width:560px;margin:0 auto;min-height:100vh;background:var(--card);position:relative}
+  main{padding-bottom:96px}
+  .top{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);
+    padding:14px 16px 12px;display:flex;align-items:center;gap:10px}
+  .top h1{font-size:20px;font-weight:600;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sub{color:var(--muted);margin:0}
+  .iconbtn{border:0;background:none;padding:8px;margin:-8px;border-radius:10px;display:inline-flex;color:var(--text);cursor:pointer}
+  .iconbtn:active{background:var(--bg)}
+  svg.i{width:24px;height:24px;flex-shrink:0}
+  .pad{padding:14px 16px}
+  .search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
+  .search input{border:0;background:none;outline:none;flex:1;padding:12px 0;min-width:0}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex-shrink:0;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;cursor:pointer;white-space:nowrap}
+  .chip.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);font-weight:600}
+  .chip.warn{border-color:var(--warn-line);color:var(--warn)}
+  .chip.warn.on{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+  .row .meta.warn{color:var(--warn);font-weight:600}
+  .unplaced{border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn);border-radius:var(--radius);padding:14px}
+  .unplaced p{margin:0 0 10px;font-weight:600}
+  .btn-warn{display:block;width:100%;border:0;border-radius:10px;padding:12px;background:var(--warn);color:#fff;font-weight:600;cursor:pointer}
+  .row{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);cursor:pointer;text-align:left;width:100%;background:none;border-left:0;border-right:0;border-top:0}
+  .row:active{background:var(--bg)}
+  .row .txt{flex:1;min-width:0}
+  .row .name{font-weight:600;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .meta{color:var(--muted);margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .thumb{width:60px;height:60px;border-radius:10px;object-fit:cover;background:var(--bg);flex-shrink:0}
+  .ph-empty{display:flex;align-items:center;justify-content:center;color:var(--faint);background:var(--bg)}
+  .hero{width:100%;height:240px;object-fit:cover;display:block;background:var(--bg)}
+  .hero.ph-empty{height:160px;display:flex}
+  .group{padding:16px 16px 6px;font-weight:600;color:var(--muted);background:var(--bg);border-bottom:1px solid var(--line)}
+  .lbl{color:var(--muted);margin:0 0 6px}
+  .field{margin-bottom:16px}
+  .in{width:100%;border:1px solid #cfcdc5;border-radius:10px;padding:12px;background:var(--card);outline:none}
+  .in:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+  textarea.in{min-height:84px;resize:vertical}
+  .two{display:flex;gap:12px}.two>*{flex:1;min-width:0}
+  .btn{display:block;width:100%;border:0;border-radius:10px;padding:14px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer;text-align:center}
+  .btn:disabled{opacity:.6}
+  .btn2{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #cfcdc5;border-radius:10px;padding:12px;background:var(--card);cursor:pointer;flex:1}
+  .btn-danger{display:block;width:100%;border:1px solid var(--danger);color:var(--danger);background:var(--card);border-radius:10px;padding:13px;font-weight:600;margin-top:12px;cursor:pointer}
+  .btn-danger.armed{background:var(--danger);color:#fff}
+  .link{color:var(--accent);background:none;border:0;padding:0;cursor:pointer;font-weight:600}
+  .preview{border:1px dashed #cfcdc5;border-radius:12px;overflow:hidden;margin-bottom:10px}
+  .preview img{width:100%;max-height:260px;object-fit:cover;display:block}
+  .preview .ph-empty{height:120px;flex-direction:column;gap:4px}
+  .card{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;cursor:pointer;background:var(--card);width:100%;padding:0;text-align:left}
+  .card img,.card .ph-empty{width:100%;height:130px;object-fit:cover;display:flex}
+  .card .cap{padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+  .stats{display:flex;gap:24px;margin-bottom:16px}
+  .stats p{margin:0}
+  .stats .v{font-weight:600;font-size:18px}
+  .stepper{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+  .stepper button{width:48px;height:48px;border-radius:10px;border:1px solid #cfcdc5;background:var(--card);font-size:22px;cursor:pointer}
+  .stepper input{width:90px;text-align:center;font-weight:600;font-size:18px}
+  .tabs{position:fixed;bottom:0;left:0;right:0;z-index:10;background:var(--card);border-top:1px solid var(--line);
+    display:flex;justify-content:space-around;padding:6px 0 calc(8px + env(safe-area-inset-bottom))}
+  .tabs-inner{max-width:560px;margin:0 auto;display:flex;width:100%;justify-content:space-around}
+  .tab{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);padding:4px 12px;cursor:pointer}
+  .tab.on{color:var(--accent);font-weight:600}
+  .empty{text-align:center;color:var(--muted);padding:40px 24px}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1f1f1d;color:#fff;padding:12px 16px;border-radius:10px;
+    max-width:calc(100% - 32px);z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center}
+  .toast.show{opacity:1}
+  .toast.err{background:var(--danger)}
+  .login{padding:48px 24px}
+  .login h1{font-size:24px;margin:0 0 4px}
+  .center{display:flex;align-items:center;justify-content:center;min-height:60vh;color:var(--muted);flex-direction:column;gap:12px}
+  .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .note{background:var(--bg);border-radius:10px;padding:12px;white-space:pre-wrap;margin:0 0 16px}
+  .err-text{color:var(--danger);margin:-8px 0 12px}
+  .gal{position:relative;background:var(--bg)}
+  .gal .hero{touch-action:pan-y}
+  .gcount{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:2px 12px}
+  .gnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.85);color:#1f1f1d;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .gnav.l{left:8px}.gnav.r{right:8px}
+  .strip{display:flex;gap:8px;padding:10px 16px;overflow-x:auto;border-bottom:1px solid var(--line)}
+  .strip button{padding:0;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer;flex-shrink:0}
+  .strip button.on{border-color:var(--accent)}
+  .strip img,.strip .ph-empty{width:56px;height:56px;border-radius:8px;object-fit:cover;display:block}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+  .tilew{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
+  .tilew .pick{display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer}
+  .tilew img{width:100%;height:100%;object-fit:cover;display:block}
+  .tilew .cv{position:absolute;left:0;right:0;bottom:0;background:rgba(24,95,165,.92);color:#fff;text-align:center;font-weight:600;padding:2px 0;pointer-events:none}
+  .tilew .rm{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .tiles-empty{border:1px dashed #cfcdc5;border-radius:12px;height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--faint);margin-bottom:12px;gap:4px}
+  .btn2.off{opacity:.45;pointer-events:none}
+  .modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px}
+  .mbox{background:var(--card);border-radius:14px;padding:24px 20px;width:100%;max-width:360px;text-align:center}
+  .mbox .t{font-weight:600;font-size:18px;margin:12px 0 0}
+  .mbox .s{color:var(--muted);margin:6px 0 0}
+  .mbox .spin{margin:0 auto;width:40px;height:40px;border-width:4px}
+  .micon{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto}
+  .micon.ok{background:#EAF3DE;color:#3B6D11}
+  .micon.bad{background:var(--danger-bg);color:var(--danger)}
+  .prog{height:6px;border-radius:3px;background:var(--line);margin-top:14px;overflow:hidden}
+  .prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
+  .mdetail{background:var(--bg);border-radius:8px;padding:10px 12px;margin:12px 0 0;color:var(--muted);text-align:left;word-break:break-word}
+  .btn-out{display:block;width:100%;border:1px solid #cfcdc5;border-radius:10px;padding:13px;background:var(--card);cursor:pointer;margin-top:10px;font-weight:600}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.3px}
+  .refbig{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;font-weight:600;margin:0}
+  .facts{border:1px solid var(--line);border-radius:var(--radius);margin:0 0 16px}
+  .facts div{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .facts div:last-child{border-bottom:0}
+  .facts span:first-child{color:var(--muted);flex-shrink:0}
+  .facts span:last-child{text-align:right;word-break:break-word}
+  .hid{color:var(--faint)}
+  .seg{display:flex;gap:8px}
+  .seg button{flex:1;border:1px solid #cfcdc5;border-radius:10px;padding:11px 0;background:var(--card);cursor:pointer}
+  .seg button.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);font-weight:600}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+  .pill{border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn);border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:600}
+  .okline{color:var(--ok);margin:6px 0 0}
+  .askline{color:var(--warn);margin:10px 0 0;font-weight:600}
+  .refbox{background:var(--accent-bg);color:var(--accent);border-radius:10px;padding:10px 12px;margin:0 0 16px}
+  .refbox .mono{font-size:20px;font-weight:600;display:block}
+  .refbox.off{background:var(--bg);color:var(--muted)}
+  .ctx{background:var(--bg);border-radius:10px;padding:10px 12px;margin:0 0 16px}
+  .hist{margin:0 0 16px;padding:0;list-style:none}
+  .hist li{padding:8px 0 8px 18px;border-left:2px solid var(--line);position:relative}
+  .hist li:before{content:"";position:absolute;left:-6px;top:15px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+  .lockbox{background:var(--bg);border-radius:10px;padding:12px;color:var(--muted);margin:0 0 16px}
+  .anon{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card);cursor:pointer;margin:0 0 16px}
+  .anon.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+  .cbx{width:24px;height:24px;border-radius:6px;border:2px solid #8a8984;flex:none;margin-top:1px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--card)}
+  .cbx svg{visibility:hidden}
+  .anon.on .cbx{background:var(--accent);border-color:var(--accent)}.anon.on .cbx svg{visibility:visible}
+  .tagq{display:inline-block;background:var(--bg);color:var(--muted);border-radius:6px;padding:0 6px;margin-left:6px;font-weight:400}
+  .mform{text-align:left}
+  .mform .field{margin-bottom:12px}
+  .h2{font-size:18px;font-weight:600;margin:0 0 12px}
+  .formprint{padding:20px 16px;color:#111}
+  .formprint h2{font-size:20px;text-align:center;margin:0 0 4px}
+  .formprint h3{font-size:16px;margin:18px 0 8px}
+  .formprint table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .formprint{overflow-wrap:anywhere}
+  .formprint td,.formprint th{border:1px solid #888;padding:6px;vertical-align:top;text-align:left;word-break:break-word}
+  .formprint th{background:#1f3b57;color:#fff}
+  .formprint .blank{display:inline-block;width:100%;min-height:1.4em;border-bottom:1px solid #555}
+  .formprint p{margin:6px 0}
+  @media print{
+    .noprint,.tabs,.toast,.modal{display:none !important}
+    html,body,#app{background:#fff}
+    main{padding:0}
+    .formprint{font-size:11.5pt;padding:0}
+    #app{max-width:none}
+    .formprint th{background:#e8edf2 !important;color:#111 !important}
+    .formprint tr{page-break-inside:avoid}
+    .formprint table{width:calc(100% - 4px);margin-left:1px}
+    html,body{overflow:visible}
+  }
+</style>
+</head>
+<body>
+<div id="app"><main id="main"></main></div>
+<nav class="tabs" id="tabs" hidden></nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-live="assertive" hidden></div>
+<input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="galIn" accept="image/*" multiple hidden>
+
+<script>
+ 
+const ICONS = {
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/>',
+  box:'<path d="M3 7.5l9-4.5 9 4.5-9 4.5z"/><path d="M3 7.5v9l9 4.5 9-4.5v-9"/><path d="M12 12v9"/>',
+  pin:'<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  back:'<path d="M15 5l-7 7 7 7"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/>',
+  refresh:'<path d="M20 12a8 8 0 11-2.4-5.7"/><path d="M20 4v5h-5"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>',
+  out:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  alert:'<path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17.5v.01"/>',
+  gift:'<rect x="3" y="9" width="18" height="12" rx="1"/><path d="M3 13h18M12 9v12"/><path d="M12 9c-2-4-6-4-6-1.5S9 9 12 9zM12 9c2-4 6-4 6-1.5S15 9 12 9z"/>',
+  swap:'<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  print:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'
+};
+function icon(n, size){ return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'+(size?' style="width:'+size+'px;height:'+size+'px"':'')+' aria-hidden="true">'+ICONS[n]+'</svg>'; }
+
+ 
+const S = { phone:null, user:null, items:[], places:[], donations:[], codes:[], view:'loading', params:{}, stack:[],
+            typeFilter:'', search:'', form:null, itemDraft:null, photoCache:{}, photoPending:{},
+            gIdx:0, galPhotos:[], picking:false, pendingPhone:'', saving:false };
+const MAXP = 5;   
+const SAVED_MS = window.__SAVED_MS || 900;
+const CAN_REMOVE = ['admin','staff'];
+const NO_PLACE = '__none__';
+const NEW_CODE = '__new__';
+const CODE_KEY = { Type:'typeCode', Material:'matCode' };
+
+const LS = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+
+ 
+
+const EXEC_URL = 'https://script.google.com/macros/s/AKfycbyaYinTO4rGVxNbP2HQH7EgsVOlfBRojLu0WqvC6r1Y3ErECMfToSj5pGW4worDAQi1/exec';
+function api(fn){
+  const args = Array.prototype.slice.call(arguments,1);
+  if (window.google && google.script && google.script.run && !window.__forceFetch) {
+    return new Promise(function(resolve,reject){
+      const r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+      r[fn].apply(r,args);
+    });
+  }
+  
+  return fetch(EXEC_URL, { method:'POST', redirect:'follow', credentials:'omit',
+                           headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+                           body: JSON.stringify({ fn: fn, args: args }) })
+    .then(function(r){ if (!r.ok) throw new Error('NETWORK_' + r.status); return r.json(); })
+    .then(function(d){ if (!d || !d.ok) throw new Error((d && d.error) || 'NO_REPLY'); return d.result; });
+}
+function errText(e){ return String((e && e.message) || e || ''); }
+function errCode(e){ const m = errText(e); const k = m.match(/[A-Z_]{5,}(:\d+)?/); return k ? k[0] : m; }
+function errMsg(e){
+  const raw = errText(e), c = errCode(e);
+  if (c.indexOf('PLACE_NOT_EMPTY')===0){ const n=c.split(':')[1]||''; return '这里还有 '+n+' 件物品，先移走才能删除。 '+n+' pieces are still here. Move them first.'; }
+  if (c.indexOf('DONATION_NOT_EMPTY')===0){ const n=c.split(':')[1]||''; return '这份捐赠还有 '+n+' 件物品，先移除它们。 This donation still has '+n+' pieces. Remove them first.'; }
+  if (raw.indexOf('CODE_TAKEN:')>=0){ const n = raw.split('CODE_TAKEN:')[1].trim(); return '这个代码已经用了：'+n+'。 That code is already used for '+n+'.'; }
+  const M = {
+    NOT_REGISTERED:'请重新登入。 Please sign in again.',
+    NOT_ACTIVE:'这个号码已被停用，请联系管理员。 This number has been switched off. Ask the admin.',
+    PHONE_INVALID:'请输入正确的手机号码。 Enter a valid mobile number.',
+    NAME_REQUIRED:'请填写描述。 Enter a description.',
+    PLACE_REQUIRED:'请选择地点，或选「暂时未定」。 Choose a place, or "Not decided yet".',
+    AREA_REQUIRED:'请填写区域。 Enter an area.',
+    PLACE_EXISTS:'这个地点已经有了。 This place already exists.',
+    PLACE_NOT_FOUND:'这个地点已被移除，请刷新。 This place was removed. Refresh and try again.',
+    ITEM_NOT_FOUND:'这件物品已被移除，请刷新。 This piece was removed. Refresh and try again.',
+    DONATION_NOT_FOUND:'这份捐赠已被移除，请刷新。 This donation was removed. Refresh and try again.',
+    NOT_ALLOWED:'只有职员或管理员可以移除。 Only staff or admins can remove.',
+    PHOTO_INVALID:'照片读不到，请换一张。 Couldn\'t read that photo. Try another.',
+    PHOTO_TOO_BIG:'照片太大，请换一张。 That photo is too large. Try another.',
+    PHOTO_LIMIT:'最多 5 张照片。 Up to 5 photos.',
+    DATE_REQUIRED:'请填写收到的日期。 Enter the date received.',
+    DONOR_REQUIRED:'请填写捐赠者姓名。 Enter the donor\'s name.',
+    RECEIVED_BY_REQUIRED:'请填写接收人。 Enter who received it.',
+    TYPE_REQUIRED:'请选择类型。 Choose a type.',
+    MATERIAL_REQUIRED:'请选择材料。 Choose a material.',
+    VALUE_INVALID:'估价要是数字。 The estimated value must be a number.',
+    HANDOVER_NAME_REQUIRED:'请填写交给谁。 Enter who it\'s handed to.',
+    CODE_INVALID:'代码要两个英文字母，例如 MC。 The code must be 2 letters, like MC.',
+    CODE_NAME_REQUIRED:'请填写名称。 Enter a name.',
+    SETUP_NEEDED:'系统还没设置好，请联系管理员。 The app isn\'t set up yet. Ask the admin.'
+  };
+  if (M[c]) return M[c];
+  if (/Failed to fetch|NetworkError|Load failed|NETWORK_/i.test(raw)) return '连不上网络，请检查网络再试。 Couldn\'t connect. Check your internet and try again.';
+  const detail = raw.replace(/^Exception:\s*/, '').slice(0, 90);
+  return '出了问题，请再试一次。 Something went wrong. Try again.' + (detail ? ' (' + detail + ')' : '');
+}
+
+ 
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function $(sel){ return document.querySelector(sel); }
+function canRemove(){ return S.user && CAN_REMOVE.indexOf(S.user.role)>=0; }
+function seesDonor(){ return !!(S.user && S.user.donorInfo); }
+function placeById(id){ return S.places.filter(function(p){return p.id===id;})[0]; }
+function itemById(id){ return S.items.filter(function(i){return i.id===id;})[0]; }
+function donById(id){ return S.donations.filter(function(d){return d.id===id;})[0]; }
+function codeObj(kind, code){ return S.codes.filter(function(c){return c.kind===kind && c.code===code;})[0]; }
+function codeName(kind, code){ const c = codeObj(kind, code); return c ? c.name : code; }
+function codesOf(kind){ return S.codes.filter(function(c){return c.kind===kind;}); }
+function placeLabel(p){ return p ? p.area + (p.spot ? ' · '+p.spot : '') : '未定位置 No place yet'; }
+function prettyPhone(p){
+  let d = String(p||'').replace(/\D/g,'');
+  if (d.length===10 && d.indexOf('65')===0) d = d.slice(2);
+  return d.length===8 ? d.slice(0,4)+' '+d.slice(4) : String(p||'').trim();
+}
+function money(v){ return v==='' || v==null ? '—' : 'S$'+Number(v).toLocaleString('en-SG'); }
+function byRef(a,b){ return String(a.ref).localeCompare(String(b.ref)); }
+function byPlace(a,b){ return (a.area+' '+a.spot).localeCompare(b.area+' '+b.spot,'zh'); }
+function byDonDate(a,b){ return String(b.dateIso).localeCompare(String(a.dateIso)); }
+function itemsIn(pid){ return S.items.filter(function(i){return i.placeId===pid;}).sort(byRef); }
+function piecesOf(did){ return S.items.filter(function(i){return i.donationId===did;}).sort(byRef); }
+function uniq(arr){ return arr.filter(function(v,i){return v && arr.indexOf(v)===i;}); }
+function todayIso(){ const d = new Date(Date.now() + 8*3600*1000); return d.toISOString().slice(0,10); }
+const ANON = '无名氏 Anonymous';
+function donName(d){ return !d ? '' : d.nameHidden ? (d.anonymous ? ANON : '捐赠 Donation') : (d.donor || '捐赠 Donation'); }
+function donTitle(d){ return d ? donName(d)+' · '+d.date : ''; }
+const HIDDEN = '<span class="hid">'+icon('lock',16)+' 已隐藏 Hidden</span>';
+
+let toastTimer;
+function toast(msg, isErr){
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (isErr?' err':'');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.className='toast'+(isErr?' err':''); }, isErr?4500:2200);
+}
+
+ 
+function reEsc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+ 
+function suggest(desc, kind){
+  const s = String(desc||'').toLowerCase();
+  if (!s.trim()) return [];
+  const hits = [];
+  codesOf(kind).forEach(function(c){
+    (c.keywords||[]).forEach(function(kw){
+      kw = String(kw).toLowerCase().trim(); if (!kw) return;
+      if (/^[a-z0-9 ]+$/.test(kw)) {
+        const re = new RegExp('(^|[^a-z0-9])(' + reEsc(kw) + ')(es|s)?(?![a-z0-9])', 'g'); let m;
+        while ((m = re.exec(s))) {
+          const st = m.index + m[1].length;
+          hits.push({code:c.code, start:st, end:st + m[2].length + (m[3]?m[3].length:0)});
+          re.lastIndex = st + 1;
+        }
+      } else {
+        let i = s.indexOf(kw);
+        while (i >= 0) { hits.push({code:c.code, start:i, end:i+kw.length}); i = s.indexOf(kw, i+1); }
+      }
+    });
+  });
+  const kept = hits.filter(function(h){
+    return !hits.some(function(o){ return o.code!==h.code && o.start<=h.start && o.end>=h.end && (o.end-o.start)>(h.end-h.start); });
+  });
+  return uniq(kept.map(function(h){return h.code;}));
+}
+function autoCodes(f){
+  ['Type','Material'].forEach(function(kind){
+    const k = CODE_KEY[kind];
+    if (f[k+'Manual']) return;
+    const m = suggest(f.name, kind);
+    f[k] = m.length===1 ? m[0] : '';
+    f[k+'Auto'] = m.length===1;
+  });
+}
+function refPreview(f){
+  const d = donById(f.donationId);
+  if (!d || !f.typeCode || !f.matCode) return '';
+  const prefix = f.typeCode+'/'+f.matCode+'/'+d.dateIso.slice(2,4)+d.dateIso.slice(5,7)+'-';
+  let max = 0;
+  S.items.forEach(function(i){ if (String(i.ref).indexOf(prefix)===0){ const n=parseInt(i.ref.slice(prefix.length),10); if (n>max) max=n; } });
+  return prefix + ('0000'+(max+1)).slice(-5);
+}
+
+ 
+function thumbUrl(id, size){ return 'https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w'+size; }
+function photoTag(id, size, cls){
+  if (!id) return '<div class="'+cls+' ph-empty">'+icon('image', cls==='hero'?32:24)+'</div>';
+  const src = S.photoCache[id] || thumbUrl(id, size);
+  return '<img class="'+cls+'" src="'+esc(src)+'" data-pid="'+esc(id)+'" alt="" loading="lazy" onerror="photoFallback(this)">';
+}
+function photoFallback(img){
+  const id = img.getAttribute('data-pid');
+  if (!id || img.getAttribute('data-fb')) return;
+  img.setAttribute('data-fb','1');
+  if (S.photoCache[id]) { img.src = S.photoCache[id]; return; }
+  if (!S.photoPending[id]) S.photoPending[id] = api('getPhoto', S.phone, id);
+  S.photoPending[id].then(function(d){
+    S.photoCache[id] = d;
+    document.querySelectorAll('img[data-pid="'+id+'"]').forEach(function(el){ el.setAttribute('data-fb','1'); el.src = d; });
+  }).catch(function(){
+    delete S.photoPending[id];
+    img.style.visibility = 'hidden';
+  });
+}
+function compressImage(file, maxDim, quality){
+  maxDim = maxDim || 1280; quality = quality || 0.72;
+  return new Promise(function(resolve, reject){
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = function(){
+      const s = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error('PHOTO_INVALID')); };
+    img.src = url;
+  });
+}
+function onPhotoPicked(e){
+  const files = Array.prototype.slice.call(e.target.files || []);
+  e.target.value = '';
+  const form = S.form;
+  if (!files.length || !form || !form.photos) return;
+  const take = files.slice(0, Math.max(0, MAXP - form.photos.length));
+  if (files.length > take.length) toast('最多 5 张，多出的没有加入。 Up to 5 photos, so the extra ones were skipped.', true);
+  if (!take.length) return;
+  S.picking = true; renderPhotos();
+  take.reduce(function(p, f){
+    return p.then(function(){
+      
+      const big = form.form==='donation';
+      return compressImage(f, big?1800:1280, big?0.8:0.72).then(function(d){ form.photos.push({data:d}); if (S.form===form) renderPhotos(); })
+        .catch(function(err){ toast(errMsg(err), true); });
+    });
+  }, Promise.resolve()).then(function(){ S.picking = false; if (S.form===form) renderPhotos(); });
+}
+
+ 
+function galleryHtml(){
+  const photos = S.galPhotos || [];
+  if (!photos.length) return photoTag('', 800, 'hero');
+  const i = Math.min(S.gIdx || 0, photos.length - 1);
+  let h = '<div class="gal">' + photoTag(photos[i], 800, 'hero');
+  if (photos.length > 1) {
+    h += '<button class="gnav l" data-a="gal" data-d="-1" aria-label="上一张 Previous">'+icon('back',22)+'</button>'+
+         '<button class="gnav r" data-a="gal" data-d="1" aria-label="下一张 Next">'+icon('chev',22)+'</button>'+
+         '<span class="gcount">'+(i+1)+' / '+photos.length+'</span>';
+  }
+  h += '</div>';
+  if (photos.length > 1) {
+    h += '<div class="strip">' + photos.map(function(id, k){
+      return '<button class="'+(k===i?'on':'')+'" data-a="galTo" data-i="'+k+'" aria-label="照片 Photo '+(k+1)+'">'+photoTag(id, 200, 'sthumb')+'</button>';
+    }).join('') + '</div>';
+  }
+  return h;
+}
+function galShow(i){
+  const n = (S.galPhotos || []).length; if (n < 2) return;
+  S.gIdx = (i + n) % n;
+  const w = $('#galWrap'); if (w) w.innerHTML = galleryHtml();
+}
+let touchX = null;
+document.addEventListener('touchstart', function(e){ touchX = e.target.closest && e.target.closest('#galWrap') ? e.touches[0].clientX : null; }, {passive:true});
+document.addEventListener('touchend', function(e){
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if (Math.abs(dx) > 50) galShow(S.gIdx + (dx < 0 ? 1 : -1));
+}, {passive:true});
+
+ 
+const TAB_OF = { items:'items', item:'items', donations:'donations', donation:'donations', donationForm:'donations',
+                 itemForm:'donations', handForm:'items', printForm:'donations', places:'places', place:'places', placeForm:'places' };
+const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm'];
+function go(view, params, opts){
+  opts = opts || {};
+  if (opts.tab) S.stack = [];
+  else if (!opts.replace && S.view && S.view!=='loading' && S.view!=='login' && S.view!=='register') S.stack.push({view:S.view, params:S.params});
+  S.view = view; S.params = params || {}; S.gIdx = 0;
+  render();
+  window.scrollTo(0,0);
+}
+function back(){
+  const prev = S.stack.pop();
+  if (prev) { S.view = prev.view; S.params = prev.params; render(); window.scrollTo(0,0); }
+  else go('items', {}, {tab:true});
+}
+
+ 
+function applyData(d){
+  S.user = d.user || S.user;
+  S.items = (d.items||[]).sort(byRef); S.places = (d.places||[]).sort(byPlace);
+  S.donations = (d.donations||[]).sort(byDonDate); S.codes = d.codes || [];
+}
+function saveCache(){ LS.set('inv_data', JSON.stringify({user:S.user, items:S.items, places:S.places, donations:S.donations, codes:S.codes})); }
+function refresh(showToast){
+  const btn = $('#refreshBtn'); if (btn) btn.disabled = true;
+  return api('getData', S.phone).then(function(d){
+    applyData(d); saveCache();
+    if (S.view==='loading') go('items', {}, {tab:true});
+    else if (FORM_VIEWS.indexOf(S.view) < 0) {
+      if (S.view==='item' && !itemById(S.params.id)) go('items',{}, {tab:true});
+      else if (S.view==='place' && !placeById(S.params.id)) go('places',{}, {tab:true});
+      else if ((S.view==='donation' || S.view==='printForm') && !donById(S.params.id)) go('donations',{}, {tab:true});
+      else render();
+    }
+    if (showToast) toast('已更新 Up to date');
+  }).catch(function(err){
+    const c = errCode(err);
+    if (c==='NOT_REGISTERED' || c==='NOT_ACTIVE') { signOut(); toast(errMsg(err), true); }
+    else { toast(errMsg(err), true); if (S.view==='loading') renderLoadError(); }
+  }).then(function(){ const b=$('#refreshBtn'); if (b) b.disabled=false; });
+}
+function signOut(){
+  LS.del('inv_phone'); LS.del('inv_data');
+  S.phone=null; S.user=null; S.items=[]; S.places=[]; S.donations=[]; S.codes=[]; S.stack=[];
+  S.view='login'; render();
+}
+
+ 
+function render(){
+  const v = S.view, m = $('#main');
+  const tabs = $('#tabs');
+  if (v==='login' || v==='loading' || v==='register') tabs.hidden = true;
+  else { tabs.hidden = false; tabs.innerHTML = tabsHtml(TAB_OF[v]); }
+  m.innerHTML = (VIEWS[v] || VIEWS.items)();
+  if (v==='items') renderItemList();
+  if (v==='itemForm' || v==='placeForm' || v==='donationForm') renderPhotos();
+  if (v==='itemForm') renderCodeBox();
+}
+function tabsHtml(on){
+  function t(k, ic, label){ return '<button class="tab'+(on===k?' on':'')+'" data-a="tab" data-t="'+k+'">'+icon(ic)+'<span>'+label+'</span></button>'; }
+  return '<div class="tabs-inner">'+t('items','box','物品 Pieces')+t('donations','gift','捐赠 Donations')+t('places','pin','地点 Places')+t('add','plus','新增 Add')+'</div>';
+}
+function renderLoadError(){
+  $('#main').innerHTML = '<div class="center"><p>载入失败 Couldn\'t load</p><button class="btn" style="width:auto;padding:12px 24px" data-a="retry">再试 Try again</button></div>';
+}
+function topBar(title, opts){
+  opts = opts || {};
+  return '<div class="top noprint">'+(opts.back!==false?'<button class="iconbtn" data-a="back" aria-label="返回 Back">'+icon('back')+'</button>':'')+
+    '<h1'+(opts.mono?' class="mono"':'')+'>'+esc(title)+'</h1>'+(opts.right||'')+'</div>';
+}
+function facts(rows){
+  return '<div class="facts">'+rows.filter(Boolean).map(function(r){ return '<div><span>'+r[0]+'</span><span>'+r[1]+'</span></div>'; }).join('')+'</div>';
+}
+function placeSelect(sel, withNone, noneLabel){
+  const areas = uniq(S.places.map(function(p){return p.area;}));
+  let opts = '<option value="">'+(noneLabel||'— 选择地点 Choose a place —')+'</option>'+
+    (withNone ? '<option value="'+NO_PLACE+'"'+(sel===NO_PLACE?' selected':'')+'>暂时未定 Not decided yet</option>' : '');
+  areas.forEach(function(a){
+    opts += '<optgroup label="'+esc(a)+'">';
+    S.places.filter(function(p){return p.area===a;}).forEach(function(p){
+      opts += '<option value="'+esc(p.id)+'"'+(sel===p.id?' selected':'')+'>'+esc(placeLabel(p))+'</option>';
+    });
+    opts += '</optgroup>';
+  });
+  return opts;
+}
+function ynSeg(key, val){
+  return '<div class="seg">'+['Yes','No'].map(function(v){
+    return '<button type="button" class="'+(val===v?'on':'')+'" data-a="yn" data-k="'+key+'" data-v="'+v+'">'+(v==='Yes'?'有 Yes':'没有 No')+'</button>';
+  }).join('')+'</div>';
+}
+
+const VIEWS = {
+  loading: function(){ return '<div class="center"><div class="spin"></div><p>载入中 Loading…</p></div>'; },
+
+  login: function(){
+    return '<div class="login">'+
+      '<div style="color:var(--accent);margin-bottom:12px">'+icon('box',40)+'</div>'+
+      '<h1>物品管理 Inventory</h1><p class="sub" style="margin-bottom:28px">用手机号码登入 Sign in with your mobile number</p>'+
+      '<form id="loginForm"><div class="field"><p class="lbl">手机号码 Mobile number</p>'+
+      '<input class="in" id="phoneIn" type="tel" inputmode="tel" autocomplete="tel" placeholder="91234567" value="'+esc(S.pendingPhone)+'" required></div>'+
+      '<p class="err-text" id="loginErr" hidden></p>'+
+      '<button class="btn" id="loginBtn" type="submit">登入 Sign in</button></form></div>';
+  },
+
+  register: function(){
+    return '<div class="login">'+
+      '<h1>第一次来？ First time here?</h1><p class="sub" style="margin-bottom:24px">欢迎！请留下名字。 Welcome! Tell us your name.</p>'+
+      '<div class="note" style="margin-bottom:20px">号码 Number: <b>'+esc(prettyPhone(S.pendingPhone))+'</b><br>'+
+      '<button type="button" class="link" data-a="regBack">号码打错？ Wrong number? Go back</button></div>'+
+      '<form id="regForm"><div class="field"><p class="lbl">名字 Name *</p>'+
+      '<input class="in" id="nameIn" autocomplete="name" maxlength="60" placeholder="陈 Ah Kow"></div>'+
+      '<p class="err-text" id="regErr" hidden></p>'+
+      '<button class="btn" id="regBtn" type="submit">开始 Get started</button></form></div>';
+  },
+
+  items: function(){
+    const used = uniq(S.items.map(function(i){return i.type;}));
+    const nNone = S.items.filter(function(i){ return !placeById(i.placeId); }).length;
+    if (S.typeFilter===NO_PLACE ? !nNone : (S.typeFilter && used.indexOf(S.typeFilter)<0)) S.typeFilter='';
+    return '<div class="top"><div style="flex:1;min-width:0"><h1>物品 Pieces</h1><p class="sub">Hi '+esc(S.user?S.user.name:'')+' · '+S.items.length+' 件 pieces</p></div>'+
+      '<button class="iconbtn" id="refreshBtn" data-a="refresh" aria-label="刷新 Refresh">'+icon('refresh')+'</button></div>'+
+      '<div class="pad" style="padding-bottom:0"><label class="search">'+icon('search',20)+
+      '<input id="searchIn" type="search" placeholder="搜索编号或描述 Search ref. no. or description" value="'+esc(S.search)+'" autocomplete="off"></label></div>'+
+      '<div class="chips"><button class="chip'+(S.typeFilter?'':' on')+'" data-a="typeFilter" data-v="">全部 All</button>'+
+      used.map(function(t){ return '<button class="chip'+(S.typeFilter===t?' on':'')+'" data-a="typeFilter" data-v="'+esc(t)+'">'+esc(codeName('Type', t))+'</button>'; }).join('')+
+      (nNone ? '<button class="chip warn'+(S.typeFilter===NO_PLACE?' on':'')+'" data-a="typeFilter" data-v="'+NO_PLACE+'">未定 No place ('+nNone+')</button>' : '')+
+      '</div><div id="itemList"></div>';
+  },
+
+  item: function(){
+    const it = itemById(S.params.id);
+    if (!it) return '<div class="empty">找不到这件物品 Piece not found</div>';
+    const p = placeById(it.placeId), d = donById(it.donationId);
+    const hist = [];
+    if (d) hist.push(esc(d.date)+' · 接收 Received by '+esc(d.receivedBy));
+    if (it.createdBy) hist.push(esc(it.createdAt)+' · 登记 Recorded by '+esc(it.createdBy));
+    it.handovers.forEach(function(h){
+      const hp = placeById(h.placeId);
+      hist.push(esc(h.date)+' · 交给 Handed to <b>'+esc(h.to)+'</b>'+(h.phone?' · '+esc(prettyPhone(h.phone)):'')+(hp?' · '+esc(placeLabel(hp)):'')+(h.notes?'<br><span class="sub">'+esc(h.notes)+'</span>':''));
+    });
+    return topBar(it.ref, {mono:true, right:'<button class="iconbtn" data-a="editItem" data-id="'+esc(it.id)+'" aria-label="编辑 Edit">'+icon('edit')+'</button>'})+
+      '<div id="galWrap">'+(S.galPhotos = it.photos, galleryHtml())+'</div>'+
+      '<div class="pad">'+
+      '<p class="h2">'+esc(it.name)+'</p>'+
+      facts([
+        ['类型 Type', esc(codeName('Type', it.type))+' · '+esc(it.type)],
+        ['材料 Material', esc(codeName('Material', it.material))+' · '+esc(it.material)],
+        ['估价 Est. value', it.hidden ? HIDDEN : esc(money(it.value))],
+        ['购买收据 Receipt', esc(it.receipt || '—')],
+        ['证书 Certificate', esc(it.certificate || '—')]
+      ])+
+      (d ? '<p class="lbl">捐赠 Donation</p><button class="row" style="border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px" data-a="openDonation" data-id="'+esc(d.id)+'">'+
+           '<div class="txt"><p class="name">'+esc(donName(d))+'</p><p class="meta">'+esc(d.date)+' · '+piecesOf(d.id).length+' 件 pieces</p></div>'+icon('chev',20)+'</button>' : '')+
+      '<p class="lbl">放在哪里 Where it is</p>'+
+      (p ? '<button class="card" data-a="openPlace" data-id="'+esc(it.placeId)+'">'+photoTag(p.photos[0], 600, 'pimg')+
+           '<div class="cap"><span>'+esc(placeLabel(p))+'</span>'+icon('chev',20)+'</div></button>'
+         : '<div class="unplaced"><p>未定位置 No place yet</p><button class="btn-warn" data-a="choosePlace" data-id="'+esc(it.id)+'">选择地点 Choose a place</button></div>')+
+      '<p class="lbl" style="margin-top:16px">交接记录 Handover history</p><ul class="hist">'+hist.map(function(h){return '<li>'+h+'</li>';}).join('')+'</ul>'+
+      '<button class="btn" data-a="handOver" data-id="'+esc(it.id)+'">'+'交接 Hand over</button>'+
+      (it.notes?'<p class="lbl" style="margin-top:16px">备注 Notes</p><p class="note">'+esc(it.notes)+'</p>':'<div style="height:16px"></div>')+
+      '<p class="sub">更新 Updated by '+esc(it.updatedBy)+(it.updatedAt?' · '+esc(it.updatedAt):'')+'</p></div>';
+  },
+
+  donations: function(){
+    let html = '<div class="top"><h1>捐赠 Donations</h1></div>'+
+      '<div class="pad"><button class="btn" data-a="newDonation">+ 新捐赠 New donation</button></div>';
+    if (!S.donations.length) return html + '<div class="empty">还没有捐赠。收到捐赠表格后，从这里开始。<br>No donations yet. Start here when a donation form comes in.</div>';
+    S.donations.forEach(function(d){
+      const n = piecesOf(d.id).length;
+      html += '<button class="row" data-a="openDonation" data-id="'+esc(d.id)+'"><div class="txt">'+
+        '<p class="name">'+esc(donName(d))+(d.anonymous && !d.nameHidden ? '<span class="tagq">不具名 Anonymous</span>' : '')+'</p>'+
+        '<p class="meta">'+esc(d.date)+' · '+n+' 件 pieces · 接收 '+esc(d.receivedBy)+'</p></div>'+icon('chev',20)+'</button>';
+    });
+    return html;
+  },
+
+  donation: function(){
+    const d = donById(S.params.id);
+    if (!d) return '<div class="empty">找不到这份捐赠 Donation not found</div>';
+    const list = piecesOf(d.id);
+    const total = list.reduce(function(s,i){ return s + (Number(i.value)||0); }, 0);
+    return topBar(donTitle(d), {right:'<button class="iconbtn" data-a="editDonation" data-id="'+esc(d.id)+'" aria-label="编辑 Edit">'+icon('edit')+'</button>'})+
+      '<div class="pad">'+
+      facts([
+        ['收到日期 Date received', esc(d.date)],
+        ['捐赠者 Donor', d.nameHidden ? (d.anonymous ? esc(ANON) : HIDDEN) : esc(d.donor)+(d.anonymous ? '<span class="tagq">不具名 Anonymous</span>' : '')],
+        ['电话 Contact', d.nameHidden ? HIDDEN : esc(prettyPhone(d.donorPhone) || '—')],
+        ['接收人 Received by', esc(d.receivedBy)+(d.receivedByPhone?' · '+esc(prettyPhone(d.receivedByPhone)):'')],
+        d.witness ? ['见证人 Witness', esc(d.witness)] : null,
+        ['总估价 Total value', d.hidden ? HIDDEN : esc(money(total))]
+      ])+
+      (d.notes?'<p class="note">'+esc(d.notes)+'</p>':'')+
+      (!d.nameHidden ? '<p class="lbl">签署表格 Signed form</p>'+
+         (d.formPhotos && d.formPhotos.length
+           ? '<div class="tiles">'+d.formPhotos.map(function(id){ return '<div class="tilew">'+photoTag(id, 400, 'tile')+'</div>'; }).join('')+'</div>'
+           : '<p class="sub" style="margin-bottom:16px">还没有照片 No photo yet. 点 ✎ 加入 Tap ✎ to add one.</p>') : '')+
+      (!d.nameHidden && list.length ? '<button class="btn2" style="width:100%;margin-bottom:8px" data-a="printForm" data-id="'+esc(d.id)+'">'+icon('print',20)+'打印表格 Print form</button>' : '')+
+      '</div>'+
+      '<div class="pad" style="display:flex;justify-content:space-between;align-items:center;padding-top:0"><p class="lbl" style="margin:0">物品 Pieces · '+list.length+'</p></div>'+
+      (list.length ? list.map(itemRow).join('') : '<div class="empty" style="padding-top:8px">还没有物品 No pieces yet</div>')+
+      '<div class="pad"><button class="btn" data-a="addPiece" data-id="'+esc(d.id)+'">+ 加物品 Add piece</button></div>';
+  },
+
+  printForm: function(){
+    const d = donById(S.params.id);
+    if (!d || d.nameHidden) return '<div class="empty">找不到 Not found</div>';
+    const list = piecesOf(d.id);
+    const rows = list.map(function(i){
+      return '<tr><td class="mono">'+esc(i.ref)+'</td><td>'+esc(i.name)+'</td><td>'+esc(i.value===''||i.value==null?'':Number(i.value).toLocaleString('en-SG'))+'</td><td>'+esc(i.receipt)+'</td><td>'+esc(i.certificate)+'</td></tr>';
+    }).join('');
+    return topBar('打印表格 Print form', {right:'<button class="btn" style="width:auto;padding:10px 16px" data-a="doPrint">'+'打印 Print</button>'})+
+      '<div class="formprint">'+
+      '<h2>ITEM DONATION AND ACKNOWLEDGEMENT FORM</h2>'+
+      '<h3>A. DONOR\'S PARTICULARS</h3>'+
+      '<p>Name of Donor: <b>'+esc(d.donor)+(d.anonymous ? ' (不具名 Anonymous)' : '')+'</b> &nbsp; Contact No.: <b>'+esc(prettyPhone(d.donorPhone))+'</b></p>'+
+      '<p>Date of Donation: <b>'+esc(d.date)+'</b></p>'+
+      '<h3>B. DETAILS OF ITEMS</h3>'+
+      '<table><colgroup><col style="width:30%"><col style="width:32%"><col style="width:14%"><col style="width:12%"><col style="width:12%"></colgroup>'+'<tr><th>Item Ref. No.</th><th>Description of Item</th><th>Value (S$)</th><th>Receipt</th><th>Cert.</th></tr>'+rows+'</table>'+
+      '<h3>C. DONOR\'S DECLARATION</h3>'+
+      '<p>I confirm that I am the lawful owner of the donated item(s) stated above, or have full legal authority from the lawful owner(s) to make this donation. I hereby voluntarily donate the item(s) listed above and agree to transfer ownership of the donated item(s) to BW Sangha, authorising BW Sangha to manage, use, store or otherwise handle the donated item(s) as deemed appropriate. I also consent to BW Sangha collecting, using and keeping my personal data in this form for the purpose of recording, acknowledging and following up on this donation, in accordance with the Personal Data Protection Act 2012.</p>'+
+      '<h3>D. ACKNOWLEDGEMENT</h3>'+
+      '<table><tr><th>DONOR</th><th>WITNESS</th><th>RECEIVED BY (OFFICIAL USE)</th></tr>'+
+      '<tr><td>Signature: <span class="blank"></span></td><td>Signature: <span class="blank"></span></td><td>Name: <b>'+esc(d.receivedBy)+'</b></td></tr>'+
+      '<tr><td>Name: <b>'+esc(d.donor)+'</b></td><td>Name: <b>'+esc(d.witness)+'</b></td><td>Contact No.: <b>'+esc(prettyPhone(d.receivedByPhone))+'</b></td></tr>'+
+      '<tr><td>Date: <span class="blank"></span></td><td>Date: <span class="blank"></span></td><td>Date Received: <b>'+esc(d.date)+'</b></td></tr></table>'+
+      '</div>';
+  },
+
+  places: function(){
+    let html = '<div class="top"><h1>地点 Places</h1><button class="iconbtn" data-a="signOut" aria-label="退出 Sign out">'+icon('out')+'</button></div>'+
+      '<div class="pad"><button class="btn" data-a="newPlace">+ 新地点 New place</button></div>';
+    if (!S.places.length) return html + '<div class="empty">还没有地点。先加一个，例如「BW Monastery · Rm 201」。<br>No places yet. Add one first, e.g. "BW Monastery · Rm 201".</div>';
+    let lastArea = null;
+    S.places.forEach(function(p){
+      if (p.area !== lastArea) { html += '<div class="group">'+esc(p.area)+'</div>'; lastArea = p.area; }
+      const n = itemsIn(p.id).length;
+      html += '<button class="row" data-a="openPlace" data-id="'+esc(p.id)+'">'+photoTag(p.photos[0],200,'thumb')+
+        '<div class="txt"><p class="name">'+esc(p.spot || '整区 Whole area')+'</p><p class="meta">'+n+' 件 pieces</p></div>'+icon('chev',20)+'</button>';
+    });
+    return html;
+  },
+
+  place: function(){
+    const p = placeById(S.params.id);
+    if (!p) return '<div class="empty">找不到这个地点 Place not found</div>';
+    const list = itemsIn(p.id);
+    return topBar(placeLabel(p), {right:'<button class="iconbtn" data-a="editPlace" data-id="'+esc(p.id)+'" aria-label="编辑 Edit">'+icon('edit')+'</button>'})+
+      '<div id="galWrap">'+(S.galPhotos = p.photos, galleryHtml())+'</div>'+
+      (p.notes?'<div class="pad" style="padding-bottom:0"><p class="note" style="margin:0">'+esc(p.notes)+'</p></div>':'')+
+      '<div class="pad"><p class="lbl" style="margin:0">这里有 In this spot · '+list.length+' 件 pieces</p></div>'+
+      (list.length ? list.map(itemRow).join('') : '<div class="empty" style="padding-top:12px">这里还没有物品 Nothing stored here yet</div>');
+  },
+
+  donationForm: function(){
+    const f = S.form, editing = !!f.id;
+    const d0 = editing ? donById(f.id) : null, locked = editing && (!d0 || d0.nameHidden);
+    return topBar(editing ? '编辑捐赠 Edit donation' : '新捐赠 New donation')+
+      '<form class="pad" id="donationFormEl" novalidate>'+
+      '<p class="sub" style="margin-bottom:16px">照着纸本表格填。 Copy these from the paper form.</p>'+
+      (locked
+        ? '<div class="lockbox">'+icon('lock',18)+' '+(d0 && d0.anonymous ? '不具名捐赠：资料只有管理员看得到。 Anonymous donor: details are visible to admins only.' : '捐赠者资料和签署表格只有获准的人看得到。 Donor details and the signed form are only visible to approved people.')+'</div>'
+        : '<div class="field"><p class="lbl">捐赠者 Donor *</p><input class="in" data-f="donor" value="'+esc(f.donor)+'" maxlength="100" placeholder="Richie Tan"></div>'+
+          '<div class="field"><p class="lbl">捐赠者电话 Donor contact no.</p><input class="in" data-f="donorPhone" type="tel" inputmode="tel" value="'+esc(f.donorPhone)+'" placeholder="91234567"></div>'+
+          '<button type="button" class="anon'+(f.anonymous?' on':'')+'" data-a="anonToggle" role="checkbox" aria-checked="'+(f.anonymous?'true':'false')+'"><span class="cbx">'+icon('check',18)+'</span>'+
+          '<span><b>不具名 Donor wishes to stay anonymous</b><br><span style="color:var(--muted)">在应用里显示为「无名氏」，只有管理员看得到姓名。 Shown as 无名氏 Anonymous; only admins see the name.</span></span></button>')+
+      '<div class="field"><p class="lbl">收到日期 Date received *</p><input class="in" data-f="date" type="date" value="'+esc(f.date)+'"></div>'+
+      '<div class="two"><div class="field"><p class="lbl">接收人 Received by *</p><input class="in" data-f="receivedBy" value="'+esc(f.receivedBy)+'" maxlength="100" placeholder="Helen Tan"></div>'+
+      '<div class="field"><p class="lbl">接收人电话 Their contact</p><input class="in" data-f="receivedByPhone" type="tel" inputmode="tel" value="'+esc(f.receivedByPhone)+'"></div></div>'+
+      '<div class="field"><p class="lbl">见证人 Witness</p><input class="in" data-f="witness" value="'+esc(f.witness)+'" maxlength="100"></div>'+
+      (locked ? '' : '<p class="lbl">签署表格照片 Photo of the signed form</p>'+photoFieldHtml())+
+      '<div class="field"><p class="lbl">备注 Notes</p><textarea class="in" data-f="notes" maxlength="1000">'+esc(f.notes)+'</textarea></div>'+
+      '<p class="err-text" id="formErr" hidden></p>'+
+      '<button class="btn" id="saveBtn" type="submit">'+(editing?'保存 Save':'下一步：加物品 Next: add pieces')+'</button>'+
+      (editing && canRemove() ? '<button type="button" class="btn-danger" data-a="removeDonation">移除捐赠 Remove donation</button>' : '')+
+      '</form>';
+  },
+
+  itemForm: function(){
+    const f = S.form, editing = !!f.id, d = donById(f.donationId);
+    return topBar(editing ? '编辑物品 Edit piece' : '新增物品 Add piece')+
+      '<form class="pad" id="itemFormEl" novalidate>'+
+      (d ? '<div class="ctx">捐赠 Donation: <b>'+esc(donTitle(d))+'</b></div>' : '')+
+      photoFieldHtml()+
+      '<div class="field"><p class="lbl">描述 Description *</p><input class="in" data-f="name" value="'+esc(f.name)+'" maxlength="200" placeholder="gold ring with flower carving"></div>'+
+      '<div id="codeBox"></div>'+
+      '<div class="field"><p class="lbl">估价 Estimated value (S$)</p>'+
+        (editing && !seesDonor() ? '<div class="lockbox" style="margin:0">'+icon('lock',18)+' 已隐藏 Hidden</div>'
+          : '<input class="in" data-f="value" type="text" inputmode="decimal" value="'+esc(f.value)+'" placeholder="700">')+'</div>'+
+      '<div class="two"><div class="field"><p class="lbl">购买收据 Receipt</p><div id="yn-receipt">'+ynSeg('receipt', f.receipt)+'</div></div>'+
+      '<div class="field"><p class="lbl">证书 Certificate</p><div id="yn-certificate">'+ynSeg('certificate', f.certificate)+'</div></div></div>'+
+      '<div class="field"><p class="lbl">存放地点 Storage *</p><select class="in" data-f="placeId">'+placeSelect(f.placeId, true)+'</select>'+
+      '<p class="sub" style="margin-top:8px">找不到？ Not listed? <button type="button" class="link" data-a="newPlaceFromItem">+ 新地点 New place</button></p></div>'+
+      '<div class="field"><p class="lbl">备注 Notes</p><textarea class="in" data-f="notes" maxlength="1000">'+esc(f.notes)+'</textarea></div>'+
+      '<p class="err-text" id="formErr" hidden></p>'+
+      '<button class="btn" id="saveBtn" type="submit">保存 Save</button>'+
+      (editing && canRemove() ? '<button type="button" class="btn-danger" data-a="removeItem">移除物品 Remove piece</button>' : '')+
+      '</form>';
+  },
+
+  handForm: function(){
+    const f = S.form, it = itemById(f.id);
+    return topBar('交接 Hand over')+
+      '<form class="pad" id="handFormEl" novalidate>'+
+      (it ? '<div class="ctx"><span class="mono"><b>'+esc(it.ref)+'</b></span><br>'+esc(it.name)+'</div>' : '')+
+      '<div class="field"><p class="lbl">交给 Handed to *</p><input class="in" data-f="toName" value="'+esc(f.toName)+'" maxlength="100" placeholder="Zoey"></div>'+
+      '<div class="two"><div class="field"><p class="lbl">电话 Contact no.</p><input class="in" data-f="toPhone" type="tel" inputmode="tel" value="'+esc(f.toPhone)+'"></div>'+
+      '<div class="field"><p class="lbl">日期 Date</p><input class="in" data-f="date" type="date" value="'+esc(f.date)+'"></div></div>'+
+      '<div class="field"><p class="lbl">搬到 Move to (optional)</p><select class="in" data-f="placeId">'+placeSelect(f.placeId, false, '— 不变 Stays where it is —')+'</select></div>'+
+      '<div class="field"><p class="lbl">备注 Notes</p><textarea class="in" data-f="notes" maxlength="500">'+esc(f.notes)+'</textarea></div>'+
+      '<p class="err-text" id="formErr" hidden></p>'+
+      '<button class="btn" id="saveBtn" type="submit">保存 Save</button></form>';
+  },
+
+  placeForm: function(){
+    const f = S.form, editing = !!f.id;
+    const areas = uniq(S.places.map(function(p){return p.area;}));
+    return topBar(editing?'编辑地点 Edit place':'新地点 New place')+
+      '<form class="pad" id="placeFormEl" novalidate>'+
+      photoFieldHtml()+
+      '<div class="field"><p class="lbl">区域 Area *</p><input class="in" data-f="area" list="areaList" value="'+esc(f.area)+'" placeholder="BW Monastery">'+
+      '<datalist id="areaList">'+areas.map(function(a){return '<option value="'+esc(a)+'">';}).join('')+'</datalist></div>'+
+      '<div class="field"><p class="lbl">具体位置 Spot</p><input class="in" data-f="spot" value="'+esc(f.spot)+'" placeholder="Rm 201 · safe, drawer 1"></div>'+
+      '<div class="field"><p class="lbl">备注 Notes</p><textarea class="in" data-f="notes" maxlength="1000" placeholder="钥匙在办公室 Key is in the office">'+esc(f.notes)+'</textarea></div>'+
+      '<p class="err-text" id="formErr" hidden></p>'+
+      '<button class="btn" id="saveBtn" type="submit">保存 Save</button>'+
+      (editing && canRemove() ? '<button type="button" class="btn-danger" data-a="removePlace">移除地点 Remove place</button>' : '')+
+      '</form>';
+  }
+};
+
+function itemRow(it){
+  const p = placeById(it.placeId);
+  return '<button class="row" data-a="openItem" data-id="'+esc(it.id)+'">'+photoTag(it.photos[0],200,'thumb')+
+    '<div class="txt"><p class="name mono">'+esc(it.ref)+'</p><p class="meta">'+esc(it.name)+'</p>'+
+    '<p class="meta'+(p?'':' warn')+'">'+esc(placeLabel(p))+(it.holder?' · '+esc(it.holder):'')+'</p></div></button>';
+}
+function renderItemList(){
+  const box = $('#itemList'); if (!box) return;
+  const q = S.search.trim().toLowerCase();
+  const list = S.items.filter(function(it){
+    const p = placeById(it.placeId);
+    if (S.typeFilter===NO_PLACE) { if (p) return false; }
+    else if (S.typeFilter && it.type!==S.typeFilter) return false;
+    if (!q) return true;
+    const d = donById(it.donationId);
+    return [it.ref, it.name, it.notes, codeName('Type',it.type), codeName('Material',it.material), placeLabel(p), it.holder,
+            d && d.donor].join(' ').toLowerCase().indexOf(q) >= 0;
+  });
+  if (!S.items.length) box.innerHTML = '<div class="empty">还没有物品。点下面的「新增 Add」，先登记一份捐赠。<br>No pieces yet. Tap Add below to record a donation first.</div>';
+  else if (!list.length) box.innerHTML = '<div class="empty">找不到 No matching pieces</div>';
+  else box.innerHTML = list.map(itemRow).join('');
+}
+function photoFieldHtml(){ return '<div id="photoBox"></div>'; }
+function renderPhotos(){
+  const box = $('#photoBox'); if (!box || !S.form || !S.form.photos) return;
+  const ph = S.form.photos, full = ph.length >= MAXP, isForm = S.form.form==='donation';
+  let h = '<div style="display:flex;justify-content:space-between"><p class="lbl">'+(isForm?'':'照片 Photos')+'</p><p class="sub">'+ph.length+' / '+MAXP+'</p></div>';
+  if (!ph.length && !S.picking) h += '<div class="tiles-empty">'+icon('camera',28)+'<span>还没有照片 No photos yet</span></div>';
+  else {
+    h += '<div class="tiles">' + ph.map(function(e, i){
+      return '<div class="tilew"><button type="button" class="pick" data-a="coverPhoto" data-i="'+i+'" aria-label="设为封面 Make cover">'+
+        (e.data ? '<img src="'+e.data+'" alt="">' : photoTag(e.id, 300, 'tile'))+'</button>'+
+        (i===0 && !isForm ? '<span class="cv">封面 Cover</span>' : '')+
+        '<button type="button" class="rm" data-a="rmPhoto" data-i="'+i+'" aria-label="删除照片 Remove photo">×</button></div>';
+    }).join('') + (S.picking ? '<div class="tilew" style="display:flex;align-items:center;justify-content:center"><div class="spin"></div></div>' : '') + '</div>';
+  }
+  h += '<div class="two" style="margin-bottom:8px">'+
+    '<label class="btn2'+(full?' off':'')+'"'+(full?'':' for="camIn"')+'>'+icon('camera',20)+'拍照 Camera</label>'+
+    '<label class="btn2'+(full?' off':'')+'"'+(full?'':' for="galIn"')+'>'+icon('image',20)+'相册 Gallery</label></div>'+
+    '<p class="sub" style="margin-bottom:16px">'+(isForm ? '只有获准的人看得到。 Only approved people can see this.' : full ? '最多 5 张 Up to 5 photos' :
+      ph.length > 1 ? '点照片设为封面 Tap a photo to make it the cover' : '第一张是封面 The first photo is the cover')+'</p>';
+  box.innerHTML = h;
+}
+function renderCodeBox(){
+  const box = $('#codeBox'); const f = S.form; if (!box || !f) return;
+  if (f.id) {
+    box.innerHTML = '<div class="refbox"><span class="mono">'+esc(f.ref)+'</span>'+
+      esc(codeName('Type', f.typeCode))+' · '+esc(codeName('Material', f.matCode))+'<br>编号不会改变。 The ref. no. never changes.</div>';
+    return;
+  }
+  let h = '<div class="two">';
+  ['Type','Material'].forEach(function(kind){
+    const k = CODE_KEY[kind];
+    h += '<div class="field"><p class="lbl">'+(kind==='Type'?'类型 Type *':'材料 Material *')+'</p><select class="in" data-code="'+kind+'">'+
+      '<option value="">— 选择 Choose —</option>'+
+      codesOf(kind).map(function(c){ return '<option value="'+esc(c.code)+'"'+(f[k]===c.code?' selected':'')+'>'+esc(c.name)+' · '+esc(c.code)+'</option>'; }).join('')+
+      '<option value="'+NEW_CODE+'">+ 新增 Add new…</option></select>'+
+      (f[k] && f[k+'Auto'] ? '<p class="okline">'+icon('check',16)+' 从描述识别 From description</p>' : '')+'</div>';
+  });
+  h += '</div>';
+  ['Type','Material'].forEach(function(kind){
+    const k = CODE_KEY[kind];
+    if (f[k+'Manual'] || f[k]) return;
+    const m = suggest(f.name, kind);
+    if (m.length > 1) {
+      h += '<p class="askline">'+(kind==='Type'?'是哪一种？ Which type is it?':'主要材料是哪个？ Which is the main material?')+'</p><div class="pills">'+
+        m.map(function(code){ return '<button type="button" class="pill" data-a="pickCode" data-k="'+kind+'" data-v="'+esc(code)+'">'+esc(codeName(kind, code))+' · '+esc(code)+'</button>'; }).join('')+'</div>';
+    }
+  });
+  const ref = refPreview(f);
+  h += '<div class="refbox'+(ref?'':' off')+'" style="margin-top:12px">'+
+    (ref ? '编号 Ref. no. (confirmed when saved)<span class="mono">'+esc(ref)+'</span>'
+         : '选好类型和材料就会看到编号。 Pick a type and material to see the ref. no.')+'</div>';
+  box.innerHTML = h;
+}
+
+ 
+function openItemForm(id, donationId){
+  const it = id ? itemById(id) : null;
+  S.form = it ? { form:'piece', id:it.id, ref:it.ref, donationId:it.donationId, name:it.name, typeCode:it.type, matCode:it.material,
+                  value:(it.value==null?'':it.value), receipt:it.receipt, certificate:it.certificate,
+                  placeId:(placeById(it.placeId)?it.placeId:NO_PLACE), notes:it.notes, photos:it.photos.map(function(id){return {id:id};}) }
+              : { form:'piece', id:'', donationId:donationId, name:'', typeCode:'', matCode:'', value:'', receipt:'', certificate:'',
+                  placeId:'', notes:'', photos:[] };
+}
+function openDonationForm(id){
+  const d = id ? donById(id) : null;
+  S.form = d ? { form:'donation', id:d.id, donor:d.donor||'', donorPhone:d.donorPhone||'', anonymous:!!d.anonymous, date:d.dateIso, receivedBy:d.receivedBy,
+                 receivedByPhone:d.receivedByPhone, witness:d.witness, notes:d.notes, photos:(d.formPhotos||[]).map(function(id){return {id:id};}) }
+             : { form:'donation', id:'', donor:'', donorPhone:'', anonymous:false, date:todayIso(), receivedBy:'', receivedByPhone:'', witness:'', notes:'', photos:[] };
+}
+function openPlaceForm(id){
+  const p = id ? placeById(id) : null;
+  S.form = p ? { form:'place', id:p.id, area:p.area, spot:p.spot, notes:p.notes, photos:p.photos.map(function(id){return {id:id};}) }
+             : { form:'place', id:'', area:'', spot:'', notes:'', photos:[] };
+}
+function showFormErr(msg){ const e=$('#formErr'); if (e){ e.textContent = msg; e.hidden = !msg; } }
+function formProblem(msg){ showFormErr(msg); const e=$('#formErr'); if (e && e.scrollIntoView) e.scrollIntoView({block:'center'}); }
+
+ 
+let modalRetry = null;
+function modalShow(html, cls){ const m=$('#modal'); m.innerHTML = '<div class="mbox'+(cls?' '+cls:'')+'">'+html+'</div>'; m.hidden = false; }
+function modalSaving(title, done, total){
+  modalShow('<div class="spin" aria-hidden="true"></div><p class="t">'+esc(title)+'</p>'+
+    (total ? '<div class="prog"><i style="width:'+Math.round(100*done/total)+'%"></i></div>' : '')+
+    '<p class="s">请留在这个页面 Keep this screen open</p>');
+}
+function modalSaved(name){
+  modalShow('<div class="micon ok">'+icon('check',32)+'</div><p class="t">已保存 Saved</p><p class="s'+(/^[A-Z]{2}\/[A-Z]{2}\//.test(name)?' mono':'')+'">'+esc(name)+'</p>');
+}
+function modalFailed(err, retry){
+  modalRetry = retry;
+  modalShow('<div class="micon bad">'+icon('alert',30)+'</div><p class="t">没保存到 Not saved</p>'+
+    '<p class="s">你填的资料还在。 Your entry is still here.</p><p class="mdetail">'+esc(failDetail(err))+'</p>'+
+    '<button class="btn" style="margin-top:14px" data-a="mRetry">再试一次 Try again</button>'+
+    '<button class="btn-out" data-a="mClose">返回表格 Back to form</button>');
+}
+function failDetail(err){
+  const generic = '出了问题，请再试一次。 Something went wrong. Try again.';
+  const m = errMsg(err);
+  if (m.indexOf(generic) !== 0) return m;
+  return m.slice(generic.length).trim().replace(/^\(/, '').replace(/\)$/, '') || generic;
+}
+function modalClose(){ const m=$('#modal'); m.hidden = true; m.innerHTML = ''; modalRetry = null; }
+
+ 
+function openCodeModal(kind){
+  S.codeKind = kind; S.codeTouched = false;
+  modalShow('<div class="mform"><p class="h2">'+(kind==='Type'?'新增类型 New type':'新增材料 New material')+'</p>'+
+    '<div class="field"><p class="lbl">名称 Name *</p><input class="in" id="cName" maxlength="60" placeholder="'+(kind==='Type'?'脚链 Anklet':'孔雀石 Malachite')+'"></div>'+
+    '<div class="field"><p class="lbl">代码 Code (2 letters) *</p><input class="in mono" id="cCode" maxlength="2" autocapitalize="characters" placeholder="'+(kind==='Type'?'AK':'MC')+'"></div>'+
+    '<div class="field"><p class="lbl">描述里的字 Words to spot (optional)</p><input class="in" id="cKw" maxlength="300" placeholder="'+(kind==='Type'?'anklet, 脚链':'malachite, 孔雀石')+'"></div>'+
+    '<p class="err-text" id="cErr" hidden></p>'+
+    '<button class="btn" data-a="codeSave">保存 Save</button><button class="btn-out" data-a="mClose">取消 Cancel</button></div>');
+  const n = $('#cName'); if (n) n.focus();
+}
+function saveCode(btn){
+  const name = $('#cName').value.trim(), code = $('#cCode').value.trim().toUpperCase(), kw = $('#cKw').value.trim(), err = $('#cErr');
+  if (!name) { err.textContent = errMsg('CODE_NAME_REQUIRED'); err.hidden = false; return; }
+  if (!/^[A-Z]{2}$/.test(code)) { err.textContent = errMsg('CODE_INVALID'); err.hidden = false; return; }
+  const clash = codeObj(S.codeKind, code);
+  if (clash) { err.textContent = errMsg('CODE_TAKEN: '+clash.name); err.hidden = false; return; }
+  btn.disabled = true; btn.textContent = '保存中 Saving…'; err.hidden = true;
+  const kind = S.codeKind;
+  api('addCode', S.phone, kind, code, name, kw).then(function(codes){
+    S.codes = codes; saveCache(); modalClose();
+    if (S.form && S.form.form==='piece') { const k = CODE_KEY[kind]; S.form[k] = code; S.form[k+'Manual'] = true; S.form[k+'Auto'] = false; renderCodeBox(); }
+    toast('已加入 Added: '+name+' · '+code);
+  }).catch(function(e2){ btn.disabled = false; btn.textContent = '保存 Save'; err.textContent = errMsg(e2); err.hidden = false; });
+}
+
+ 
+function uploadPending(f){
+  const pend = (f.photos||[]).filter(function(e){ return !e.id; });
+  const total = pend.length;
+  if (!total) return Promise.resolve();
+  const title = '上传 '+total+' 张照片 Uploading '+total+' photo'+(total>1?'s':'')+'…';
+  let done = 0, firstErr = null;
+  modalSaving(title, 0, total);
+  return Promise.all(pend.map(function(e){
+    return api('uploadPhoto', S.phone, e.data, f.form==='donation' ? 'form' : 'photo').then(function(id){
+      e.id = id; S.photoCache[id] = e.data; done++; modalSaving(title, done, total);
+    }).catch(function(err){ if (!firstErr) firstErr = err; });
+  })).then(function(){ if (firstErr) throw firstErr; });
+}
+function photoIds(f){ return (f.photos||[]).map(function(e){ return e.id; }); }
+
+function runSave(retryFn, call, onSaved, label){
+  if (S.saving) return;
+  S.saving = true; showFormErr('');
+  modalSaving('保存中 Saving…');
+  const f = S.form;
+  uploadPending(f).then(function(){
+    modalSaving('保存中 Saving…');
+    return call(f);
+  }).then(function(saved){
+    S.saving = false;
+    modalSaved(label(saved));
+    setTimeout(function(){ modalClose(); onSaved(saved, f); }, SAVED_MS);
+  }).catch(function(err){
+    S.saving = false;
+    modalFailed(err, retryFn);
+  });
+}
+function upsert(list, saved){ const i = list.findIndex(function(x){return x.id===saved.id;}); if (i>=0) list[i] = saved; else list.push(saved); }
+
+function submitItem(){
+  const f = S.form;
+  if (!String(f.name).trim()) return formProblem(errMsg('NAME_REQUIRED'));
+  if (!f.id && !f.typeCode) return formProblem(errMsg('TYPE_REQUIRED'));
+  if (!f.id && !f.matCode) return formProblem(errMsg('MATERIAL_REQUIRED'));
+  const v = String(f.value==null?'':f.value).replace(/[,\s$]/g,'');
+  if (v!=='' && (isNaN(Number(v)) || Number(v)<0)) return formProblem(errMsg('VALUE_INVALID'));
+  if (!f.placeId) return formProblem(errMsg('PLACE_REQUIRED'));
+  if (S.picking) return formProblem('照片还在处理，请稍等。 Photos are still being prepared. One moment.');
+  runSave(submitItem, function(f){
+    const unplaced = f.placeId===NO_PLACE;
+    return api('saveItem', S.phone, { id:f.id, donationId:f.donationId, name:f.name, type:f.typeCode, material:f.matCode,
+      value:f.value, receipt:f.receipt, certificate:f.certificate,
+      placeId:unplaced?'':f.placeId, unplaced:unplaced, notes:f.notes, photoIds:photoIds(f) });
+  }, function(saved, f){
+    upsert(S.items, saved); S.items.sort(byRef); saveCache();
+    S.form = null;
+    if (f.id) back();
+    else { go('item', {id:saved.id}, {replace:true}); }
+  }, function(saved){ return saved.ref; });
+}
+function submitDonation(){
+  const f = S.form, d0 = f.id ? donById(f.id) : null, locked = f.id && (!d0 || d0.nameHidden);
+  if (!locked && !String(f.donor).trim()) return formProblem(errMsg('DONOR_REQUIRED'));
+  if (!f.date) return formProblem(errMsg('DATE_REQUIRED'));
+  if (!String(f.receivedBy).trim()) return formProblem(errMsg('RECEIVED_BY_REQUIRED'));
+  if (S.picking) return formProblem('照片还在处理，请稍等。 Photos are still being prepared. One moment.');
+  runSave(submitDonation, function(f){
+    return api('saveDonation', S.phone, { id:f.id, donor:f.donor, donorPhone:f.donorPhone, anonymous:!!f.anonymous, date:f.date, receivedBy:f.receivedBy,
+      receivedByPhone:f.receivedByPhone, witness:f.witness, notes:f.notes, formPhotoIds:photoIds(f) });
+  }, function(saved, f){
+    upsert(S.donations, saved); S.donations.sort(byDonDate); saveCache();
+    S.form = null;
+    if (f.id) back();
+    else { go('donation', {id:saved.id}, {replace:true}); openItemForm(null, saved.id); go('itemForm', {}); }
+  }, function(saved){ return donTitle(saved); });
+}
+function submitHand(){
+  const f = S.form;
+  if (!String(f.toName).trim()) return formProblem(errMsg('HANDOVER_NAME_REQUIRED'));
+  runSave(submitHand, function(f){
+    return api('handOver', S.phone, f.id, { toName:f.toName, toPhone:f.toPhone, date:f.date, placeId:f.placeId, notes:f.notes });
+  }, function(saved){
+    upsert(S.items, saved); saveCache(); S.form = null; back();
+  }, function(saved){ return '交给 Handed to '+saved.holder; });
+}
+function submitPlace(){
+  const f = S.form;
+  if (!String(f.area).trim()) return formProblem(errMsg('AREA_REQUIRED'));
+  if (S.picking) return formProblem('照片还在处理，请稍等。 Photos are still being prepared. One moment.');
+  runSave(submitPlace, function(f){
+    return api('savePlace', S.phone, { id:f.id, area:f.area, spot:f.spot, notes:f.notes, photoIds:photoIds(f) });
+  }, function(saved){
+    upsert(S.places, saved); S.places.sort(byPlace); saveCache();
+    if (S.params.fromItem && S.itemDraft) {
+      S.form = S.itemDraft; S.itemDraft = null; S.form.placeId = saved.id;
+      const prev = S.stack.pop();
+      S.view = 'itemForm'; S.params = prev ? prev.params : {}; render(); window.scrollTo(0,0);
+    } else { S.form = null; back(); }
+  }, function(saved){ return placeLabel(saved); });
+}
+function armOrRun(btn, label, fn){
+  if (btn.classList.contains('armed')) { fn(); return; }
+  btn.classList.add('armed'); const orig = btn.textContent; btn.textContent = label;
+  setTimeout(function(){ if (btn.isConnected){ btn.classList.remove('armed'); btn.textContent = orig; } }, 4000);
+}
+function removeVia(el, fn, id, list, after){
+  armOrRun(el, '再点一次确认 Tap again to remove', function(){
+    el.disabled = true;
+    api(fn, S.phone, id).then(function(){
+      S[list] = S[list].filter(function(x){return x.id!==id;}); saveCache(); S.form=null;
+      toast('已移除 Removed'); after();
+    }).catch(function(err){ el.disabled=false; showFormErr(errMsg(err)); });
+  });
+}
+
+ 
+document.addEventListener('click', function(e){
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const a = el.getAttribute('data-a'), id = el.getAttribute('data-id');
+  switch(a){
+    case 'tab': {
+      const t = el.getAttribute('data-t');
+      if (t==='add') { openDonationForm(); go('donationForm', {}, {tab:true}); }
+      else go(t, {}, {tab:true});
+      break;
+    }
+    case 'back':
+      if (S.view==='placeForm' && S.params.fromItem && S.itemDraft) { S.form = S.itemDraft; S.itemDraft = null; }
+      else if (FORM_VIEWS.indexOf(S.view) >= 0) S.form = null;
+      back(); break;
+    case 'refresh': refresh(true); break;
+    case 'mRetry': { const r = modalRetry; modalClose(); if (r) r(); break; }
+    case 'mClose': modalClose(); break;
+    case 'retry': S.view='loading'; render(); refresh(); break;
+    case 'signOut': signOut(); break;
+    case 'regBack': S.view = 'login'; render(); { const pi = $('#phoneIn'); if (pi) { pi.focus(); pi.select(); } } break;
+    case 'typeFilter': S.typeFilter = el.getAttribute('data-v'); render(); break;
+    case 'openItem': go('item', {id:id}); break;
+    case 'openPlace': if (placeById(id)) go('place', {id:id}); break;
+    case 'openDonation': if (donById(id)) go('donation', {id:id}); break;
+    case 'newDonation': openDonationForm(); go('donationForm', {}); break;
+    case 'editDonation': openDonationForm(id); go('donationForm', {id:id}); break;
+    case 'addPiece': openItemForm(null, id); go('itemForm', {}); break;
+    case 'printForm': go('printForm', {id:id}); break;
+    case 'doPrint': try { window.print(); } catch (err) { toast('这台设备不能打印。 This device can\'t print.', true); } break;
+    case 'editItem': openItemForm(id); go('itemForm', {id:id}); break;
+    case 'handOver': S.form = { form:'hand', id:id, toName:'', toPhone:'', date:todayIso(), placeId:'', notes:'' }; go('handForm', {id:id}); break;
+    case 'choosePlace': {
+      openItemForm(id); S.form.placeId = ''; go('itemForm', {id:id});
+      const sel = $('[data-f="placeId"]'); if (sel) { sel.scrollIntoView({block:'center'}); sel.focus(); }
+      break;
+    }
+    case 'editPlace': openPlaceForm(id); go('placeForm', {id:id}); break;
+    case 'newPlace': openPlaceForm(); go('placeForm', {}); break;
+    case 'newPlaceFromItem': S.itemDraft = S.form; openPlaceForm(); go('placeForm', {fromItem:true}); break;
+    case 'yn': {
+      const k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
+      S.form[k] = S.form[k]===v ? '' : v;
+      $('#yn-'+k).innerHTML = ynSeg(k, S.form[k]);
+      break;
+    }
+    case 'pickCode': {
+      const kind = el.getAttribute('data-k'), k = CODE_KEY[kind];
+      S.form[k] = el.getAttribute('data-v'); S.form[k+'Manual'] = true; S.form[k+'Auto'] = false;
+      showFormErr(''); renderCodeBox(); break;
+    }
+    case 'codeSave': saveCode(el); break;
+    case 'anonToggle': S.form.anonymous = !S.form.anonymous; el.classList.toggle('on', S.form.anonymous); el.setAttribute('aria-checked', S.form.anonymous ? 'true' : 'false'); break;
+    case 'coverPhoto': {
+      const i = Number(el.getAttribute('data-i'));
+      if (i > 0) { const e2 = S.form.photos.splice(i, 1)[0]; S.form.photos.unshift(e2); renderPhotos(); }
+      break;
+    }
+    case 'rmPhoto': S.form.photos.splice(Number(el.getAttribute('data-i')), 1); renderPhotos(); break;
+    case 'gal': galShow(S.gIdx + Number(el.getAttribute('data-d'))); break;
+    case 'galTo': galShow(Number(el.getAttribute('data-i'))); break;
+    case 'removeItem': {
+      const did = S.form.donationId;
+      removeVia(el, 'removeItem', S.form.id, 'items', function(){ S.stack = []; if (donById(did)) { S.view='donations'; go('donation', {id:did}); } else go('items', {}, {tab:true}); });
+      break;
+    }
+    case 'removeDonation': removeVia(el, 'removeDonation', S.form.id, 'donations', function(){ go('donations', {}, {tab:true}); }); break;
+    case 'removePlace': removeVia(el, 'removePlace', S.form.id, 'places', function(){ go('places', {}, {tab:true}); }); break;
+  }
+});
+document.addEventListener('input', function(e){
+  const t = e.target;
+  if (t.id==='searchIn') { S.search = t.value; renderItemList(); return; }
+  if (t.id==='cName' && !S.codeTouched) {
+    const letters = t.value.replace(/[^A-Za-z]/g,'').toUpperCase().slice(0,2);
+    const c = $('#cCode'); if (c) c.value = letters;
+    return;
+  }
+  if (t.id==='cCode') { S.codeTouched = true; t.value = t.value.toUpperCase().replace(/[^A-Z]/g,''); return; }
+  const f = t.getAttribute && t.getAttribute('data-f');
+  if (f && S.form) {
+    S.form[f] = t.value; showFormErr('');
+    if (f==='name' && S.form.form==='piece' && !S.form.id) { autoCodes(S.form); renderCodeBox(); }
+  }
+});
+document.addEventListener('change', function(e){
+  const t = e.target;
+  if (t.id==='camIn' || t.id==='galIn') return onPhotoPicked(e);
+  const kind = t.getAttribute && t.getAttribute('data-code');
+  if (kind && S.form) {
+    const k = CODE_KEY[kind];
+    if (t.value===NEW_CODE) { t.value = S.form[k] || ''; openCodeModal(kind); return; }
+    S.form[k] = t.value; S.form[k+'Manual'] = true; S.form[k+'Auto'] = false; showFormErr(''); renderCodeBox(); return;
+  }
+  const f = t.getAttribute && t.getAttribute('data-f');
+  if (f && S.form) S.form[f] = t.value;
+});
+document.addEventListener('submit', function(e){
+  e.preventDefault();
+  const id = e.target.id;
+  if (id==='loginForm') return doLogin();
+  if (id==='regForm') return doRegister();
+  if (id==='itemFormEl') return submitItem();
+  if (id==='placeFormEl') return submitPlace();
+  if (id==='donationFormEl') return submitDonation();
+  if (id==='handFormEl') return submitHand();
+});
+function doLogin(){
+  const phone = $('#phoneIn').value.trim(), btn = $('#loginBtn'), err = $('#loginErr');
+  if (phone.replace(/\D/g,'').length < 6) { err.textContent = '请输入手机号码。 Enter your mobile number.'; err.hidden = false; return; }
+  btn.disabled = true; btn.textContent = '登入中 Signing in…'; err.hidden = true;
+  api('login', phone).then(function(res){
+    S.pendingPhone = phone;
+    if (res && res.status === 'new') { S.view = 'register'; render(); const n = $('#nameIn'); if (n) n.focus(); return; }
+    signedIn(phone, res.user);
+  }).catch(function(e2){
+    btn.disabled = false; btn.textContent = '登入 Sign in'; err.textContent = errMsg(e2); err.hidden = false;
+  });
+}
+function signedIn(phone, user){
+  S.phone = phone; S.user = user; S.pendingPhone = ''; LS.set('inv_phone', phone);
+  S.view = 'loading'; render(); refresh();
+}
+function doRegister(){
+  const name = $('#nameIn').value.trim(), btn = $('#regBtn'), err = $('#regErr');
+  if (!name) { err.textContent = '请填写名字。 Enter your name.'; err.hidden = false; return; }
+  btn.disabled = true; btn.textContent = '登记中 Setting up…'; err.hidden = true;
+  api('register', S.pendingPhone, name).then(function(user){
+    toast('欢迎 Welcome, '+user.name+'!');
+    signedIn(S.pendingPhone, user);
+  }).catch(function(e2){
+    btn.disabled = false; btn.textContent = '开始 Get started'; err.textContent = errMsg(e2); err.hidden = false;
+  });
+}
+
+ 
+(function boot(){
+  S.phone = LS.get('inv_phone');
+  if (!S.phone) { S.view='login'; render(); return; }
+  const cached = LS.get('inv_data');
+  if (cached) { try { applyData(JSON.parse(cached)); S.view='items'; render(); } catch(e){ S.view='loading'; render(); } }
+  else { S.view='loading'; render(); }
+  refresh();
+})();
+</script>
+</body>
+</html>
