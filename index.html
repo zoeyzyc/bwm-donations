@@ -64,6 +64,18 @@
   .stats{display:flex;gap:10px;margin-bottom:16px}
   .st{flex:1;background:var(--cream);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
   .st b{display:block;font-size:24px;color:var(--green);line-height:1.2}.st span{color:var(--muted)}
+  .total{display:block;width:100%;text-align:left;border:0;background:var(--navy);color:var(--cream);border-radius:14px;padding:14px 16px;margin-bottom:12px;cursor:pointer}
+  .total .k{color:var(--gold);display:block;margin-bottom:6px}
+  .total .nums{display:flex;gap:28px}
+  .total b{display:block;font-size:26px;line-height:1.2;color:#fff}.total span.u{color:#d9cfbb}
+  .mytotal{display:block;width:100%;text-align:left;background:var(--cream);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;color:var(--ink);cursor:pointer}
+  .mytotal b{color:var(--green)}
+  .bars{margin:0 0 18px}
+  .bar{display:flex;align-items:center;gap:10px;padding:5px 0}
+  .bar .n{width:96px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar .t{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+  .bar i{display:block;height:14px;border-radius:4px;background:var(--green);min-width:4px}
+  .bar em{font-style:normal;color:var(--muted);white-space:nowrap}
   .sec{font-size:18px;font-weight:700;color:var(--green);margin:8px 0 8px;display:flex;justify-content:space-between;align-items:center}
   .sec .link{font-weight:400}
   .card{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
@@ -611,7 +623,7 @@ document.addEventListener('touchend', function(e){
 /* ───────── Navigation ───────── */
 const TAB_OF = { home:'home', formWay:'home', donationForm:'home', itemForm:'home', saved:'home', finish:'home',
                  items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations',
-                 places:'places', place:'places', placeForm:'places', team:'team' };
+                 places:'places', place:'places', placeForm:'places', team:'team', stats:'home' };
 const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm'];
 const OPEN_VIEWS = ['loading','login','register','pending','setpin'];
 function go(view, params, opts){
@@ -644,7 +656,7 @@ function refresh(showToast){
       if (S.view==='item' && !itemById(S.params.id)) go('home',{}, {tab:true});
       else if (S.view==='place' && !placeById(S.params.id)) go('home',{}, {tab:true});
       else if (['donation','printForm','finish'].indexOf(S.view)>=0 && !donById(S.params.id)) go('home',{}, {tab:true});
-      else if (!isLead() && ['items','places','team','place','handForm'].indexOf(S.view)>=0) go('home',{}, {tab:true});
+      else if (!isLead() && ['items','places','team','place','handForm','stats'].indexOf(S.view)>=0) go('home',{}, {tab:true});
       else render();
     }
     if (showToast) toast(t('已更新','Up to date'));
@@ -713,6 +725,27 @@ function ynSeg(key, val){
   }).join('')+'</div>';
 }
 function lbl(text, kind){ return '<p class="lbl">'+text+(kind==='req'?'<span class="req">'+t('必填','required')+'</span>':kind==='opt'?'<span class="opt">'+t('选填','optional')+'</span>':'')+'</p>'; }
+function statMonths(){
+  const recs = {}, items = {};
+  S.donations.forEach(function(d){ const k = (d.dateIso||'').slice(0,7); if (k) recs[k] = (recs[k]||0) + 1; });
+  S.items.forEach(function(i){ const d = donById(i.donationId); const k = d ? (d.dateIso||'').slice(0,7) : ''; if (k) items[k] = (items[k]||0) + 1; });
+  return Object.keys(Object.assign({}, recs, items)).sort().map(function(k){
+    return {label: k.slice(5,7)+'/'+k.slice(0,4), items: items[k]||0, recs: recs[k]||0};
+  });
+}
+function countBy(field, kind){
+  const c = {};
+  S.items.forEach(function(i){ const k = i[field] || '—'; c[k] = (c[k]||0) + 1; });
+  let rows = Object.keys(c).map(function(k){ return [k==='—'?'—':codeName(kind, k), c[k]]; }).sort(function(a,b){ return b[1]-a[1] || String(a[0]).localeCompare(String(b[0])); });
+  if (rows.length > 7) { const rest = rows.slice(6).reduce(function(s,r){ return s + r[1]; }, 0); rows = rows.slice(0,6).concat([[t('其他','Others'), rest]]); }
+  return rows;
+}
+function bars(rows){
+  const max = Math.max.apply(null, rows.map(function(r){ return r[1]; }).concat([1]));
+  return '<div class="bars">'+rows.map(function(r){
+    return '<div class="bar"><span class="n">'+esc(r[0])+'</span><span class="t"><i style="width:calc((100% - 100px) * '+(r[1]/max).toFixed(3)+')"></i><em>'+esc(r[2]!==undefined?r[2]:String(r[1]))+'</em></span></div>';
+  }).join('')+'</div>';
+}
 function donRow(d){
   const n = piecesOf(d.id).length;
   return '<button class="row" data-a="openDonation" data-id="'+esc(d.id)+'"><div class="txt">'+
@@ -793,6 +826,8 @@ const VIEWS = {
       const mine = S.donations.filter(function(d){ return d.mine; });
       const miss = mine.filter(missingPhoto);
       h += big;
+      const myItems = S.items.filter(function(i){ return mine.some(function(d){ return d.id===i.donationId; }); });
+      if (mine.length) h += '<button class="mytotal" data-a="tab" data-t="donations">'+t('我至今登记了 <b>'+mine.length+'</b> 份记录 · <b>'+myItems.length+'</b> 件供养品','So far I\'ve recorded <b>'+mine.length+'</b> record'+(mine.length>1?'s':'')+' · <b>'+myItems.length+'</b> item'+(myItems.length>1?'s':''))+'</button>';
       if (miss.length) h += '<button class="todo" data-a="fixPhotos"><span>'+icon('camera',20)+' '+t(miss.length+' 份表格还没拍照', miss.length+' form'+(miss.length>1?'s':'')+' not photographed yet')+'</span><b>'+t('补拍','Fix')+' ›</b></button>';
       const todays = mine.filter(function(d){ return d.createdIso===today; });
       h += '<div class="sec">'+t('我今天登记的','Recorded by me today')+'</div></div>';
@@ -810,6 +845,9 @@ const VIEWS = {
     const newCodes = S.codes.filter(function(c){ return c.toCheck; });
     const unplaced = S.items.filter(function(i){ return !placeById(i.placeId); });
     h += big +
+      '<button class="total" data-a="openStats"><span class="k">'+t('至今共收到 · 查看统计 ›','Received so far · See stats ›')+'</span><div class="nums">'+
+      '<div><b>'+S.donations.length+'</b><span class="u">'+t('供养记录','Records')+'</span></div>'+
+      '<div><b>'+S.items.length+'</b><span class="u">'+t('供养品','Items')+'</span></div></div></button>'+
       '<div class="stats"><div class="st"><b>'+donToday.length+'</b><span>'+t('今日记录','Records today')+'</span></div>'+
       '<div class="st"><b>'+itToday.length+'</b><span>'+t('今日供养品','Items today')+'</span></div>'+
       '<div class="st"><b>'+people.length+'</b><span>'+t('今日义工','Volunteers today')+'</span></div></div>';
@@ -825,6 +863,22 @@ const VIEWS = {
     if (todo.length) h += '<div class="sec">'+t('需要处理','Needs attention')+'</div>'+todo.join('');
     h += '<div class="sec" style="margin-top:14px">'+t('最近的供养记录','Recent records')+(S.donations.length?'<button class="link" data-a="tab" data-t="donations">'+t('全部','All')+' ›</button>':'')+'</div></div>';
     h += S.donations.length ? S.donations.slice(0,5).map(donRow).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有供养记录。点上面的按钮开始。','No records yet. Tap the button above to start.')+'</div>';
+    return h;
+  },
+
+  stats: function(){
+    const its = S.items;
+    let h = topBar(t('统计','Stats'), {k: t('至今 · ','So far · ')+todayDmy()})+'<div class="pad">';
+    h += '<div class="stats"><div class="st"><b>'+S.donations.length+'</b><span>'+t('供养记录','Records')+'</span></div>'+
+      '<div class="st"><b>'+its.length+'</b><span>'+t('供养品','Items')+'</span></div></div>';
+    if (!its.length) return h + '<div class="empty">'+t('还没有供养品。','No items yet.')+'</div></div>';
+    const months = statMonths();
+    h += '<div class="sec">'+t('每月（按收到日期）','By month (date received)')+'</div>'+bars(months.map(function(m){
+      return [m.label, m.items, t(m.items+' 件 · '+m.recs+' 份', m.items+' item'+(m.items>1?'s':'')+' · '+m.recs+' rec.')];
+    }));
+    h += '<div class="sec">'+t('类型','Type')+'</div>'+bars(countBy('type','Type'));
+    h += '<div class="sec">'+t('材质','Material')+'</div>'+bars(countBy('material','Material'));
+    h += '<p class="sub">'+t('数的是供养品件数；移除了的不算。','Counts are items; removed items aren\'t counted.')+'</p></div>';
     return h;
   },
 
@@ -1516,6 +1570,7 @@ document.addEventListener('click', function(e){
     case 'openItem': go('item', {id:id}); break;
     case 'openPlace': if (placeById(id)) go('place', {id:id}); break;
     case 'openDonation': if (donById(id)) go('donation', {id:id}); break;
+    case 'openStats': if (isLead()) go('stats'); break;
     case 'openFinish': go('finish', {id:id}); break;
     case 'shotFor': S.params.id = id; break;
     case 'editDonation': openDonationForm(id); go('donationForm', {id:id}); break;
