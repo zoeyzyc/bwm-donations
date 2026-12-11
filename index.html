@@ -209,6 +209,7 @@
   .tilew img{width:100%;height:100%;object-fit:cover;display:block}
   .tilew .cv{position:absolute;left:0;right:0;bottom:0;background:rgba(30,74,66,.92);color:#fff;text-align:center;font-weight:600;padding:2px 0;pointer-events:none}
   .tilew .rm{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  #photoBox.need .tiles-empty{border-color:var(--bad, #b3261e);color:var(--bad, #b3261e);background:#fdf1f0}
   .tiles-empty{border:1px dashed var(--in-line);border-radius:12px;height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--faint);margin-bottom:12px;gap:4px}
 
   /* Codes */
@@ -391,6 +392,7 @@ function errMsg(e){
     ALREADY_REGISTERED:['这个号码已经注册了，请直接登入。','This number is already registered. Sign in instead.'],
     PHONE_INVALID:['请输入正确的手机号码。','Enter a valid mobile number.'],
     NAME_REQUIRED:['请填写品名。','Enter what the item is.'],
+    PHOTO_REQUIRED:['请拍一张供养品照片（必填）。','Take at least one photo of the item (required).'],
     AREA_REQUIRED:['请填写区域。','Enter an area.'],
     PLACE_EXISTS:['这个存放处已经有了。','This storage spot already exists.'],
     PLACE_NOT_FOUND:['这个存放处已被移除，请刷新。','This storage spot was removed. Refresh and try again.'],
@@ -942,6 +944,7 @@ const VIEWS = {
     return topBar(editing ? t('修改供养品','Edit item') : t('加入供养品','Add an item'), {k: editing ? '' : t('第 '+n+' 件','Item '+n)})+
       '<form class="pad" id="itemFormEl" novalidate>'+
       (d ? '<div class="ctx">'+t('供养记录','Record')+'：<b>'+esc(donTitle(d))+'</b></div>' : '')+
+      lbl(t('供养品照片','Photos of the item'),'req')+photoFieldHtml()+
       '<div class="field">'+lbl(t('品名','What is it'),'req')+'<input class="in" data-f="name" value="'+esc(f.name)+'" maxlength="200" placeholder="'+t('金戒指（花纹）','gold ring with flower carving')+'"></div>'+
       '<div id="codeBox"></div>'+
       '<div class="field">'+lbl(t('估价 (S$)','Estimated value (S$)'),'opt')+
@@ -953,7 +956,6 @@ const VIEWS = {
       '<div class="field">'+lbl(t('存放处','Storage'),'opt')+'<select class="in" data-f="placeId">'+placeSelect(f.placeId, t('未定存放处','No storage set'), NO_PLACE)+'</select>'+
       (isLead() ? '<p class="sub" style="margin-top:8px">'+t('找不到？','Not listed?')+' <button type="button" class="link" data-a="newPlaceFromItem">+ '+t('新存放处','New storage spot')+'</button></p>'
                 : '<p class="sub" style="margin-top:8px">'+t('找不到？先留「未定存放处」，在备注写存放处，负责人会更新。','Not listed? Leave it on "No storage set" and write the spot in Notes; a lead will update it.')+'</p>')+'</div>'+
-      lbl(t('供养品照片','Photos of the item'),'opt')+photoFieldHtml()+
       '<div class="field">'+lbl(t('备注','Notes'),'opt')+'<textarea class="in" data-f="notes" maxlength="1000">'+esc(f.notes)+'</textarea></div>'+
       '<p class="err-text" id="formErr" hidden></p>'+
       '<button class="btn" id="saveBtn" type="submit">'+(editing?t('保存','Save'):t('保存，领编号','Save and get the ref. no.'))+'</button>'+
@@ -1218,6 +1220,7 @@ function photoFieldHtml(){ return '<div id="photoBox"></div>'; }
 function renderPhotos(){
   const box = $('#photoBox'); if (!box || !S.form || !S.form.photos) return;
   const ph = S.form.photos, full = ph.length >= MAXP, isForm = S.form.form==='donation';
+  if (ph.length && box.classList.contains('need')) { box.classList.remove('need'); showFormErr(''); }
   let h = '';
   if (!ph.length && !S.picking) h += '<div class="tiles-empty">'+icon('camera',28)+'<span>'+t('还没有照片','No photos yet')+'</span></div>';
   else {
@@ -1232,7 +1235,7 @@ function renderPhotos(){
     '<label class="btn2'+(full?' off':'')+'"'+(full?'':' for="camIn"')+'>'+icon('camera',20)+t('拍照','Camera')+'</label>'+
     '<label class="btn2'+(full?' off':'')+'"'+(full?'':' for="galIn"')+'>'+icon('image',20)+t('相册','Photos')+'</label></div>'+
     '<p class="sub" style="margin-bottom:16px">'+(isForm ? t('只有负责人看得到。','Only leads can see this.') : full ? t('最多 5 张','Up to 5 photos') :
-      ph.length > 1 ? t('点照片设为封面','Tap a photo to make it the cover') : t('第一张是封面','The first photo is the cover'))+' · '+ph.length+' / '+MAXP+'</p>';
+      ph.length > 1 ? t('点照片设为封面','Tap a photo to make it the cover') : ph.length ? t('第一张是封面','The first photo is the cover') : t('拍下供养品本身，至少一张','Take at least one photo of the item itself'))+' · '+ph.length+' / '+MAXP+'</p>';
   box.innerHTML = h;
 }
 function renderCodeBox(){
@@ -1442,6 +1445,7 @@ function submitItem(){
   const v = String(f.value==null?'':f.value).replace(/[,\s$]/g,'');
   if (v!=='' && (isNaN(Number(v)) || Number(v)<0)) return formProblem(errMsg('VALUE_INVALID'));
   if (S.picking) return formProblem(t('照片还在处理，请稍等。','Photos are still being prepared. One moment.'));
+  if (!f.photos || !f.photos.length) { showFormErr(errMsg('PHOTO_REQUIRED')); const pb = $('#photoBox'); if (pb) { pb.classList.add('need'); if (pb.scrollIntoView) pb.scrollIntoView({block:'center'}); } return; }
   runSave(submitItem, function(f){
     return api('saveItem', S.token, { id:f.id, donationId:f.donationId, name:f.name, type:f.typeCode, material:f.matCode,
       value:f.value, receipt:f.receipt, certificate:f.certificate,
