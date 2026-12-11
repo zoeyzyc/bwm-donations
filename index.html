@@ -120,11 +120,13 @@
   .login h1{font-family:var(--serif);font-size:34px;color:var(--gold);margin:6px 0 6px;letter-spacing:2px}
   .login p.s{color:#d9cfbb;margin:0 0 26px}
   .login .lbl{color:#d9cfbb}
-  .login .in{border:0}
+  .login .in{border:0;color:var(--ink)}
+  .login .in::placeholder{color:#9a9384}
   .login .err-text{color:#ffb4a6;margin:0 0 12px}
   .login .foot{margin-top:auto;padding-top:40px;text-align:center;color:#8d97ad;font-family:var(--serif)}
   .login .boxn{background:var(--navy2);border-radius:12px;padding:12px 14px;margin-bottom:20px}
   .login .link{color:var(--gold)}
+  .in.pin{font-size:24px;letter-spacing:10px;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
   .lang{display:inline-flex;border:1px solid var(--gold);border-radius:10px;overflow:hidden}
   .lang button{border:0;background:none;padding:7px 16px;color:var(--gold);cursor:pointer}
   .lang button.on{background:var(--gold);color:var(--navy);font-weight:700}
@@ -298,7 +300,7 @@ function icon(n, size){ return '<svg class="i" viewBox="0 0 24 24" fill="none" s
 /* ───────── State ───────── */
 const S = { phone:null, user:null, items:[], places:[], donations:[], codes:[], team:[], view:'loading', params:{}, stack:[],
             typeFilter:'', search:'', donFilter:'', form:null, itemDraft:null, photoCache:{}, photoPending:{},
-            gIdx:0, galPhotos:[], picking:false, pendingPhone:'', pendingName:'', saving:false, typed:{}, formShot:null };
+            gIdx:0, galPhotos:[], picking:false, pendingPhone:'', pendingName:'', pendingPin:'', token:null, saving:false, typed:{}, formShot:null };
 const MAXP = 5;   // photos per piece / place / signed form
 const SAVED_MS = window.__SAVED_MS || 900;
 const NO_PLACE = '';
@@ -329,6 +331,10 @@ function langToggle(cls){
     '<button type="button" class="'+(LANG==='en'?'on':'')+'" data-a="lang" data-v="en">EN</button></div>';
 }
 
+function pinInput(id, ac){
+  return '<input class="in pin" id="'+id+'" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="'+ac+'" placeholder="••••••">';
+}
+
 /* ───────── Server calls ───────── */
 // The Apps Script that reads and writes the Sheet. The page works from GitHub Pages or from Apps Script itself.
 const EXEC_URL = 'https://script.google.com/macros/s/AKfycbyaYinTO4rGVxNbP2HQH7EgsVOlfBRojLu0WqvC6r1Y3ErECMfToSj5pGW4worDAQi1/exec';
@@ -354,11 +360,18 @@ function errMsg(e){
   const raw = errText(e), c = errCode(e);
   if (c.indexOf('PLACE_NOT_EMPTY')===0){ const n=c.split(':')[1]||''; return t('这里还有 '+n+' 件物品，先移走才能删除。', n+' pieces are still here. Move them first.'); }
   if (c.indexOf('DONATION_NOT_EMPTY')===0){ const n=c.split(':')[1]||''; return t('这份供养还有 '+n+' 件物品，先移除它们。','This donation still has '+n+' pieces. Remove them first.'); }
+  if (c.indexOf('PIN_WRONG')===0){ const n=c.split(':')[1]||''; return t('密码不对。还可以试 '+n+' 次。','Wrong PIN. '+n+' tries left.'); }
   if (raw.indexOf('CODE_TAKEN:')>=0){ const n = bi(raw.split('CODE_TAKEN:')[1].trim()); return t('这个代码已经用了：'+n+'。','That code is already used for '+n+'.'); }
   const M = {
     NOT_REGISTERED:['请重新登入。','Please sign in again.'],
     NOT_ACTIVE:['这个号码已被停用，请联系负责人。','This number has been switched off. Ask a lead.'],
     PENDING:['还在等负责人批准。','Still waiting for a lead to approve you.'],
+    LOCKED:['密码错了 5 次。请 15 分钟后再试，或请负责人帮你重设。','Wrong PIN 5 times. Try again in 15 minutes, or ask a lead to reset it.'],
+    PIN_FORMAT:['密码要 6 位数字。','The PIN must be 6 digits.'],
+    PIN_WEAK:['这个密码太容易猜了，请换一个。','That PIN is too easy to guess. Pick another.'],
+    PIN_MISMATCH:['两次输入的密码不一样。','The two PINs don\'t match.'],
+    PIN_ALREADY_SET:['你已经设了密码，请直接登入。','You already have a PIN. Sign in with it.'],
+    ALREADY_REGISTERED:['这个号码已经注册了，请直接登入。','This number is already registered. Sign in instead.'],
     PHONE_INVALID:['请输入正确的手机号码。','Enter a valid mobile number.'],
     NAME_REQUIRED:['请填写品名。','Enter what the piece is.'],
     AREA_REQUIRED:['请填写区域。','Enter an area.'],
@@ -490,7 +503,7 @@ function photoFallback(img){
   if (!id || img.getAttribute('data-fb')) return;
   img.setAttribute('data-fb','1');
   if (S.photoCache[id]) { img.src = S.photoCache[id]; return; }
-  if (!S.photoPending[id]) S.photoPending[id] = api('getPhoto', S.phone, id);
+  if (!S.photoPending[id]) S.photoPending[id] = api('getPhoto', S.token, id);
   S.photoPending[id].then(function(d){
     S.photoCache[id] = d;
     document.querySelectorAll('img[data-pid="'+id+'"]').forEach(function(el){ el.setAttribute('data-fb','1'); el.src = d; });
@@ -554,7 +567,7 @@ function sendFormShot(){
   const job = S.formShot; if (!job) return;
   uploadPending({ photos: job.photos, form: 'donation' }).then(function(){
     modalSaving(t('保存中…','Saving…'));
-    return api('addFormPhoto', S.phone, job.did, job.photos.map(function(p){ return p.id; }));
+    return api('addFormPhoto', S.token, job.did, job.photos.map(function(p){ return p.id; }));
   }).then(function(saved){
     upsert(S.donations, saved); S.donations.sort(byDonDate); saveCache();
     S.formShot = null;
@@ -600,7 +613,7 @@ const TAB_OF = { home:'home', formWay:'home', donationForm:'home', itemForm:'hom
                  items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations',
                  places:'places', place:'places', placeForm:'places', team:'team' };
 const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm'];
-const OPEN_VIEWS = ['loading','login','register','pending'];
+const OPEN_VIEWS = ['loading','login','register','pending','setpin'];
 function go(view, params, opts){
   opts = opts || {};
   if (opts.tab) S.stack = [];
@@ -624,7 +637,7 @@ function applyData(d){
 }
 function saveCache(){ LS.set('inv_data', JSON.stringify({user:S.user, items:S.items, places:S.places, donations:S.donations, codes:S.codes, team:S.team})); }
 function refresh(showToast){
-  return api('getData', S.phone).then(function(d){
+  return api('getData', S.token).then(function(d){
     applyData(d); saveCache();
     if (S.view==='loading') go('home', {}, {tab:true});
     else if (FORM_VIEWS.indexOf(S.view) < 0) {
@@ -643,8 +656,9 @@ function refresh(showToast){
   });
 }
 function signOut(){
-  LS.del('inv_phone'); LS.del('inv_data');
-  S.phone=null; S.user=null; S.items=[]; S.places=[]; S.donations=[]; S.codes=[]; S.team=[]; S.stack=[]; S.typed={};
+  if (S.token) api('logout', S.token).catch(function(){});
+  LS.del('inv_token'); LS.del('inv_phone'); LS.del('inv_data');
+  S.token=null; S.phone=null; S.user=null; S.items=[]; S.places=[]; S.donations=[]; S.codes=[]; S.team=[]; S.stack=[]; S.typed={};
   S.view='login'; render();
 }
 
@@ -725,12 +739,27 @@ const VIEWS = {
   login: function(){
     return '<div class="login"><div style="display:flex;justify-content:flex-end">'+langToggle()+'</div>'+
       '<div class="k">圆根灯会 · 祈愿法会</div><h1>供金饰百宝</h1>'+
-      '<p class="s">'+t('供养登记 · 义工专用','Donation records · for volunteers')+'<br>'+t('用手机号码登入','Sign in with your mobile number')+'</p>'+
+      '<p class="s">'+t('供养登记 · 义工专用','Donation records · for volunteers')+'<br>'+t('用手机号码和密码登入','Sign in with your number and PIN')+'</p>'+
       '<form id="loginForm"><div class="field"><p class="lbl">'+t('手机号码','Mobile number')+'</p>'+
-      '<input class="in" id="phoneIn" type="tel" inputmode="tel" autocomplete="tel" placeholder="9123 4567" value="'+esc(S.pendingPhone)+'" required></div>'+
+      '<input class="in" id="phoneIn" type="tel" inputmode="tel" autocomplete="username" placeholder="9123 4567" value="'+esc(S.pendingPhone)+'" required></div>'+
+      '<div class="field"><p class="lbl">'+t('密码（6 位数字）','PIN (6 digits)')+'</p>'+pinInput('pinIn','current-password')+'</div>'+
       '<p class="err-text" id="loginErr" hidden></p>'+
       '<button class="btn gold" id="loginBtn" type="submit">'+t('登入','Sign in')+'</button></form>'+
+      '<p style="text-align:center;margin-top:16px;color:#cdbf9f">'+t('第一次来？输入号码，密码留空，按登入。','First time? Enter your number, leave the PIN empty, tap Sign in.')+'<br>'+
+      t('忘记密码？请负责人帮你重设。','Forgot your PIN? Ask a lead to reset it.')+'</p>'+
       '<div class="foot">吉祥宝聚寺</div></div>';
+  },
+
+  setpin: function(){
+    return '<div class="login"><div style="display:flex;justify-content:flex-end">'+langToggle()+'</div>'+
+      '<h1 style="font-size:28px;margin-top:36px">'+t('设一个密码','Choose a PIN')+'</h1>'+
+      '<p class="s">'+(S.pendingName?esc(S.pendingName)+t('，欢迎！',', welcome! '):'')+t('请设一个 6 位数字密码，以后在新手机登入时要用。','Choose a 6-digit PIN. You\'ll need it when you sign in on a new phone.')+'</p>'+
+      '<div class="boxn">'+t('号码','Number')+': <b>'+esc(prettyPhone(S.pendingPhone))+'</b></div>'+
+      '<form id="pinForm"><div class="field"><p class="lbl">'+t('密码（6 位数字）','PIN (6 digits)')+'</p>'+pinInput('pin1','new-password')+'</div>'+
+      '<div class="field"><p class="lbl">'+t('再输入一次','Type it again')+'</p>'+pinInput('pin2','new-password')+'</div>'+
+      '<p class="err-text" id="pinErr" hidden></p>'+
+      '<button class="btn gold" id="pinBtn" type="submit">'+t('保存，开始','Save and start')+'</button></form>'+
+      '<p style="text-align:center;margin-top:18px"><button class="link" data-a="regBack">'+t('返回','Back')+'</button></p></div>';
   },
 
   register: function(){
@@ -740,6 +769,8 @@ const VIEWS = {
       '<button type="button" class="link" data-a="regBack">'+t('号码打错？返回','Wrong number? Go back')+'</button></div>'+
       '<form id="regForm"><div class="field"><p class="lbl">'+t('名字','Name')+'</p>'+
       '<input class="in" id="nameIn" autocomplete="name" maxlength="60" placeholder="陈 Ah Kow"></div>'+
+      '<div class="field"><p class="lbl">'+t('设一个密码（6 位数字）','Choose a PIN (6 digits)')+'</p>'+pinInput('pin1','new-password')+'</div>'+
+      '<div class="field"><p class="lbl">'+t('再输入一次','Type it again')+'</p>'+pinInput('pin2','new-password')+'</div>'+
       '<p class="err-text" id="regErr" hidden></p>'+
       '<button class="btn gold" id="regBtn" type="submit">'+t('送出','Send')+'</button></form></div>';
   },
@@ -1060,7 +1091,8 @@ const VIEWS = {
     h += '<div class="sec" style="margin-top:14px">'+t('成员','Members')+'</div></div>';
     h += act.concat(off).map(function(m){
       const fixed = m.role==='admin' || m.phone===mineP;
-      return '<div class="row" style="cursor:default"><div class="txt"><p class="name">'+esc(m.name)+pill(m)+'</p><p class="meta">'+esc(prettyPhone(m.phone))+'</p></div>'+
+      return '<div class="row" style="cursor:default"><div class="txt"><p class="name">'+esc(m.name)+pill(m)+'</p><p class="meta">'+esc(prettyPhone(m.phone))+
+        (m.status==='active' && !m.hasPin ? ' · <span style="color:var(--warn)">'+t('还没设密码','No PIN yet')+'</span>' : '')+'</p></div>'+
         (fixed ? '<span class="sub">'+(m.phone===mineP?t('你','You'):'')+'</span>' : '<button class="link" data-a="memberMenu" data-p="'+esc(m.phone)+'">'+t('更改','Change')+' ›</button>')+'</div>';
     }).join('');
     h += '<div class="pad"><p class="sub">'+t('负责人：看得到所有供养、供养人资料和估价，可以批准义工。\n收集义工：只看到自己登记的。','Leads see every donation, donor details and values, and approve volunteers.\nCollectors only see what they recorded.').replace('\n','<br>')+'</p></div>';
@@ -1257,20 +1289,22 @@ function openMemberMenu(phone){
   else {
     if (m.role!=='poc') opts.push(['', 'poc', t('改为负责人','Make a lead')]);
     if (m.role!=='volunteer') opts.push(['', 'volunteer', t('改为收集义工','Make a collector')]);
+    if (m.hasPin) opts.push(['', '', t('重设密码','Reset PIN'), 'pin']);
     opts.push(['off', '', t('停用','Switch off')]);
   }
   modalShow('<div class="mform"><p class="h2">'+esc(m.name)+'</p><p class="sub" style="margin:-6px 0 8px">'+esc(prettyPhone(m.phone))+' · '+(m.status==='off'?t('已停用','Off'):roleLabel(m.role))+'</p>'+
-    opts.map(function(o){ return '<button class="mi'+(o[0]==='off'?' red':'')+'" data-a="member" data-p="'+esc(m.phone)+'" data-s="'+o[0]+'" data-r="'+o[1]+'"><span>'+o[2]+'</span>'+icon('chev',18)+'</button>'; }).join('')+
+    opts.map(function(o){ return '<button class="mi'+(o[0]==='off'?' red':'')+'" data-a="member" data-p="'+esc(m.phone)+'" data-s="'+o[0]+'" data-r="'+o[1]+'" data-x="'+(o[3]||'')+'"><span>'+o[2]+'</span>'+icon('chev',18)+'</button>'; }).join('')+
+    (m.hasPin ? '<p class="sub" style="margin-top:8px">'+t('重设密码会让对方在所有手机登出，下次登入时再设新密码。','Resetting signs them out on every phone; they choose a new PIN next time.')+'</p>' : '')+
     (opts.some(function(o){ return o[1]==='poc'; }) ? '<p class="sub" style="margin-top:8px">'+t('负责人看得到供养人资料和估价。','Leads can see donor details and values.')+'</p>' : '')+
     '<button class="btn-out" style="margin-top:12px" data-a="mClose">'+t('取消','Cancel')+'</button></div>');
 }
 function setMember(el){
   const phone = el.getAttribute('data-p'), st = el.getAttribute('data-s'), role = el.getAttribute('data-r');
-  const change = {}; if (st) change.status = st; if (role) change.role = role;
+  const change = {}; if (st) change.status = st; if (role) change.role = role; if (el.getAttribute('data-x')==='pin') change.resetPin = true;
   modalSaving(t('保存中…','Saving…'));
-  api('setMember', S.phone, phone, change).then(function(team){
+  api('setMember', S.token, phone, change).then(function(team){
     S.team = team; saveCache(); modalClose(); render();
-    toast(st==='active' ? t('已批准','Approved') : st==='off' ? t('已停用','Switched off') : t('已更改','Changed'));
+    toast(change.resetPin ? t('密码已重设','PIN reset') : st==='active' ? t('已批准','Approved') : st==='off' ? t('已停用','Switched off') : t('已更改','Changed'));
   }).catch(function(err){ modalFailed(err, function(){ setMember(el); }, true); });
 }
 
@@ -1294,7 +1328,7 @@ function saveCode(btn){
   if (clash) { err.textContent = errMsg('CODE_TAKEN: '+clash.name); err.hidden = false; return; }
   btn.disabled = true; btn.textContent = t('保存中…','Saving…'); err.hidden = true;
   const kind = S.codeKind;
-  api('addCode', S.phone, kind, code, name, kw).then(function(codes){
+  api('addCode', S.token, kind, code, name, kw).then(function(codes){
     S.codes = codes; saveCache(); modalClose();
     if (S.form && S.form.form==='piece') { const k = CODE_KEY[kind]; S.form[k] = code; S.form[k+'Manual'] = true; S.form[k+'Auto'] = false; renderCodeBox(); }
     toast(t('已加入：','Added: ')+bi(name)+' · '+code);
@@ -1310,7 +1344,7 @@ function uploadPending(f){
   let done = 0, firstErr = null;
   modalSaving(title, 0, total);
   return Promise.all(pend.map(function(e){
-    return api('uploadPhoto', S.phone, e.data, f.form==='donation' ? 'form' : 'photo').then(function(id){
+    return api('uploadPhoto', S.token, e.data, f.form==='donation' ? 'form' : 'photo').then(function(id){
       e.id = id; S.photoCache[id] = e.data; done++; modalSaving(title, done, total);
     }).catch(function(err){ if (!firstErr) firstErr = err; });
   })).then(function(){ if (firstErr) throw firstErr; });
@@ -1347,7 +1381,7 @@ function submitItem(){
   if (v!=='' && (isNaN(Number(v)) || Number(v)<0)) return formProblem(errMsg('VALUE_INVALID'));
   if (S.picking) return formProblem(t('照片还在处理，请稍等。','Photos are still being prepared. One moment.'));
   runSave(submitItem, function(f){
-    return api('saveItem', S.phone, { id:f.id, donationId:f.donationId, name:f.name, type:f.typeCode, material:f.matCode,
+    return api('saveItem', S.token, { id:f.id, donationId:f.donationId, name:f.name, type:f.typeCode, material:f.matCode,
       value:f.value, receipt:f.receipt, certificate:f.certificate,
       placeId:f.placeId || '', unplaced:!f.placeId, notes:f.notes, photoIds:photoIds(f) });
   }, function(saved, f){
@@ -1367,7 +1401,7 @@ function submitDonation(){
   if (!String(f.receivedBy).trim()) return formProblem(errMsg('RECEIVED_BY_REQUIRED'));
   if (S.picking) return formProblem(t('照片还在处理，请稍等。','Photos are still being prepared. One moment.'));
   runSave(submitDonation, function(f){
-    return api('saveDonation', S.phone, { id:f.id, donor:f.donor, donorPhone:f.donorPhone, anonymous:!!f.anonymous, date:f.date, receivedBy:f.receivedBy,
+    return api('saveDonation', S.token, { id:f.id, donor:f.donor, donorPhone:f.donorPhone, anonymous:!!f.anonymous, date:f.date, receivedBy:f.receivedBy,
       receivedByPhone:f.receivedByPhone, witness:f.witness, notes:f.notes, formMode:f.formMode, formPhotoIds:photoIds(f) });
   }, function(saved, f){
     upsert(S.donations, saved); S.donations.sort(byDonDate); saveCache();
@@ -1384,7 +1418,7 @@ function submitHand(){
   const f = S.form;
   if (!String(f.toName).trim()) return formProblem(errMsg('HANDOVER_NAME_REQUIRED'));
   runSave(submitHand, function(f){
-    return api('handOver', S.phone, f.id, { toName:f.toName, toPhone:f.toPhone, date:f.date, placeId:f.placeId, notes:f.notes });
+    return api('handOver', S.token, f.id, { toName:f.toName, toPhone:f.toPhone, date:f.date, placeId:f.placeId, notes:f.notes });
   }, function(saved){
     upsert(S.items, saved); saveCache(); S.form = null; back();
   }, function(saved){ return t('交给 ','Handed to ')+saved.holder; });
@@ -1394,7 +1428,7 @@ function submitPlace(){
   if (!String(f.area).trim()) return formProblem(errMsg('AREA_REQUIRED'));
   if (S.picking) return formProblem(t('照片还在处理，请稍等。','Photos are still being prepared. One moment.'));
   runSave(submitPlace, function(f){
-    return api('savePlace', S.phone, { id:f.id, area:f.area, spot:f.spot, notes:f.notes, photoIds:photoIds(f) });
+    return api('savePlace', S.token, { id:f.id, area:f.area, spot:f.spot, notes:f.notes, photoIds:photoIds(f) });
   }, function(saved){
     upsert(S.places, saved); S.places.sort(byPlace); saveCache();
     if (S.params.fromItem && S.itemDraft) {
@@ -1412,7 +1446,7 @@ function armOrRun(btn, label, fn){
 function removeVia(el, fn, id, list, after){
   armOrRun(el, t('再点一次确认移除','Tap again to remove'), function(){
     el.disabled = true;
-    api(fn, S.phone, id).then(function(){
+    api(fn, S.token, id).then(function(){
       S[list] = S[list].filter(function(x){return x.id!==id;}); saveCache(); S.form=null;
       toast(t('已移除','Removed')); after();
     }).catch(function(err){ el.disabled=false; showFormErr(errMsg(err)); });
@@ -1472,7 +1506,7 @@ document.addEventListener('click', function(e){
     case 'checkCodes': openCodeChecks(); break;
     case 'codeOk': {
       el.disabled = true;
-      api('checkCode', S.phone, el.getAttribute('data-k'), el.getAttribute('data-v')).then(function(codes){
+      api('checkCode', S.token, el.getAttribute('data-k'), el.getAttribute('data-v')).then(function(codes){
         S.codes = codes; saveCache(); render(); openCodeChecks();
       }).catch(function(err){ el.disabled = false; toast(errMsg(err), true); });
       break;
@@ -1533,6 +1567,7 @@ document.addEventListener('click', function(e){
 document.addEventListener('input', function(e){
   const tg = e.target;
   if (tg.id==='searchIn') { S.search = tg.value; renderItemList(); return; }
+  if (tg.classList && tg.classList.contains('pin')) { const v = tg.value.replace(/\D/g,'').slice(0,6); if (v !== tg.value) tg.value = v; return; }
   if (tg.id==='cName' && !S.codeTouched) {
     const letters = tg.value.replace(/[^A-Za-z]/g,'').toUpperCase().slice(0,2);
     const c = $('#cCode'); if (c) c.value = letters;
@@ -1564,43 +1599,65 @@ document.addEventListener('submit', function(e){
   const id = e.target.id;
   if (id==='loginForm') return doLogin();
   if (id==='regForm') return doRegister();
+  if (id==='pinForm') return doSetPin();
   if (id==='itemFormEl') return submitItem();
   if (id==='placeFormEl') return submitPlace();
   if (id==='donationFormEl') return submitDonation();
   if (id==='handFormEl') return submitHand();
 });
+function pinOk(a, b){
+  if (!/^\d{6}$/.test(a)) return 'PIN_FORMAT';
+  if (b !== undefined && a !== b) return 'PIN_MISMATCH';
+  return '';
+}
 function doLogin(){
-  const phone = $('#phoneIn').value.trim(), btn = $('#loginBtn'), err = $('#loginErr');
+  const phone = $('#phoneIn').value.trim(), pin = $('#pinIn').value.trim(), btn = $('#loginBtn'), err = $('#loginErr');
   if (phone.replace(/\D/g,'').length < 6) { err.textContent = t('请输入手机号码。','Enter your mobile number.'); err.hidden = false; return; }
   btn.disabled = true; btn.textContent = t('登入中…','Signing in…'); err.hidden = true;
-  api('login', phone).then(function(res){
-    S.pendingPhone = phone;
+  api('login', phone, pin).then(function(res){
+    S.pendingPhone = phone; S.pendingName = (res && res.name) || '';
     if (res && res.status === 'new') { S.view = 'register'; render(); const n = $('#nameIn'); if (n) n.focus(); return; }
-    if (res && res.status === 'pending') { S.pendingName = res.name || ''; S.view = 'pending'; render(); return; }
-    signedIn(phone, res.user);
+    if (res && res.status === 'setpin') { S.view = 'setpin'; render(); const p1 = $('#pin1'); if (p1) p1.focus(); return; }
+    if (res && res.status === 'pending') { S.pendingPin = pin; S.view = 'pending'; render(); return; }
+    signedIn(phone, res.token, res.user);
   }).catch(function(e2){
     btn.disabled = false; btn.textContent = t('登入','Sign in'); err.textContent = errMsg(e2); err.hidden = false;
+    const p = $('#pinIn'); if (p) { p.value = ''; p.focus(); }
   });
 }
-function signedIn(phone, user){
-  S.phone = phone; S.user = user; S.pendingPhone = ''; S.pendingName = ''; LS.set('inv_phone', phone);
+function signedIn(phone, token, user){
+  S.phone = String(phone).replace(/\D/g,'').replace(/^65(?=\d{8}$)/,''); S.token = token; S.user = user;
+  S.pendingPhone = ''; S.pendingName = ''; S.pendingPin = '';
+  LS.set('inv_token', token); LS.set('inv_phone', S.phone);
   S.view = 'loading'; render(); refresh();
 }
 function doRegister(){
-  const name = $('#nameIn').value.trim(), btn = $('#regBtn'), err = $('#regErr');
+  const name = $('#nameIn').value.trim(), p1 = $('#pin1').value, p2 = $('#pin2').value, btn = $('#regBtn'), err = $('#regErr');
   if (!name) { err.textContent = t('请填写名字。','Enter your name.'); err.hidden = false; return; }
+  const bad = pinOk(p1, p2); if (bad) { err.textContent = errMsg(bad); err.hidden = false; return; }
   btn.disabled = true; btn.textContent = t('送出中…','Sending…'); err.hidden = true;
-  api('register', S.pendingPhone, name).then(function(res){
-    if (res && res.status === 'ok') { signedIn(S.pendingPhone, res.user); return; }
-    S.pendingName = (res && res.name) || name; S.view = 'pending'; render();
+  api('register', S.pendingPhone, name, p1).then(function(res){
+    S.pendingName = (res && res.name) || name; S.pendingPin = p1; S.view = 'pending'; render();
   }).catch(function(e2){
     btn.disabled = false; btn.textContent = t('送出','Send'); err.textContent = errMsg(e2); err.hidden = false;
   });
 }
+function doSetPin(){
+  const p1 = $('#pin1').value, p2 = $('#pin2').value, btn = $('#pinBtn'), err = $('#pinErr');
+  const bad = pinOk(p1, p2); if (bad) { err.textContent = errMsg(bad); err.hidden = false; return; }
+  btn.disabled = true; btn.textContent = t('保存中…','Saving…'); err.hidden = true;
+  api('setPin', S.pendingPhone, p1).then(function(res){
+    if (res && res.status === 'ok') { toast(t('欢迎！','Welcome!')); signedIn(S.pendingPhone, res.token, res.user); return; }
+    S.pendingPin = p1; S.view = 'pending'; render();
+  }).catch(function(e2){
+    btn.disabled = false; btn.textContent = t('保存，开始','Save and start'); err.textContent = errMsg(e2); err.hidden = false;
+  });
+}
 function checkAgain(btn){
+  if (!S.pendingPin) { S.view = 'login'; render(); return; }
   btn.disabled = true; btn.textContent = t('查看中…','Checking…');
-  api('login', S.pendingPhone).then(function(res){
-    if (res && res.status === 'ok') { toast(t('欢迎！','Welcome!')); signedIn(S.pendingPhone, res.user); return; }
+  api('login', S.pendingPhone, S.pendingPin).then(function(res){
+    if (res && res.status === 'ok') { toast(t('欢迎！','Welcome!')); signedIn(S.pendingPhone, res.token, res.user); return; }
     btn.disabled = false; btn.textContent = t('批准了吗？再看看','Approved yet? Check again');
     toast(t('还在等批准。','Not approved yet.'));
   }).catch(function(e2){ btn.disabled = false; btn.textContent = t('批准了吗？再看看','Approved yet? Check again'); toast(errMsg(e2), true); });
@@ -1608,8 +1665,8 @@ function checkAgain(btn){
 
 /* ───────── Start ───────── */
 (function boot(){
-  S.phone = LS.get('inv_phone');
-  if (!S.phone) { S.view='login'; render(); return; }
+  S.token = LS.get('inv_token'); S.phone = LS.get('inv_phone');
+  if (!S.token) { LS.del('inv_data'); S.view='login'; render(); return; }
   const cached = LS.get('inv_data');
   if (cached) { try { applyData(JSON.parse(cached)); S.view='home'; render(); } catch(e){ S.view='loading'; render(); } }
   else { S.view='loading'; render(); }
