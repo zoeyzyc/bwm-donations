@@ -222,6 +222,16 @@
   .tilew .st.err{background:rgba(179,38,30,.9)}
   .tilew .okb{position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;pointer-events:none}
   .mspin{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
+  .docs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .docs .tilew{width:96px;height:96px;aspect-ratio:auto}
+  .docbtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;margin-top:8px;border:1.5px dashed var(--in-line);border-radius:12px;background:var(--card);color:var(--green);font-size:16px;cursor:pointer}
+  .doclock{display:flex;align-items:center;gap:6px;color:var(--muted);margin:-4px 0 16px}
+  .docbig{width:100%;max-height:70vh;object-fit:contain;display:block;border-radius:10px;background:var(--cream)}
+  .rchips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 8px}
+  .rchip{border:1px solid var(--in-line);background:var(--card);border-radius:999px;padding:8px 14px;cursor:pointer;color:var(--ink);font-size:16px}
+  .rchip.me{border-color:var(--green);color:var(--green);font-weight:700}
+  .rchip.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
+  .in.need{border-color:var(--bad,#b3261e);background:#fdf1f0}
   .tilew .rm{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
   #photoBox.need .tiles-empty{border-color:var(--bad, #b3261e);color:var(--bad, #b3261e);background:#fdf1f0}
   .tiles-empty{border:1px dashed var(--in-line);border-radius:12px;height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--faint);margin-bottom:12px;gap:4px}
@@ -294,6 +304,7 @@
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-live="assertive" hidden></div>
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
+<input type="file" id="docIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="formCamIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="formGalIn" accept="image/*" multiple hidden>
 
@@ -420,7 +431,7 @@ function errMsg(e){
     PHOTO_LIMIT:['最多 5 张照片。','Up to 5 photos.'],
     DATE_REQUIRED:['请填写收到的日期。','Enter the date received.'],
     DONOR_REQUIRED:['请填写供养人姓名。','Enter the donor\'s name.'],
-    RECEIVED_BY_REQUIRED:['请填写接收人。','Enter who received it.'],
+    RECEIVED_BY_REQUIRED:['请选择接收人：谁亲手收到这份供养？','Choose who received it: who physically took this offering?'],
     TYPE_REQUIRED:['请选择类型。','Choose a type.'],
     MATERIAL_REQUIRED:['请选择材质。','Choose a material.'],
     VALUE_INVALID:['估价要是数字。','The estimated value must be a number.'],
@@ -669,8 +680,9 @@ function applyData(d){
   S.user = d.user || S.user;
   S.items = (d.items||[]).sort(byRef); S.places = (d.places||[]).sort(byPlace);
   S.donations = (d.donations||[]).sort(byDonDate); S.codes = d.codes || []; S.team = d.team || [];
+  S.receivers = d.receivers || S.receivers || [];
 }
-function saveCache(){ LS.set('inv_data', JSON.stringify({user:S.user, items:S.items, places:S.places, donations:S.donations, codes:S.codes, team:S.team})); }
+function saveCache(){ LS.set('inv_data', JSON.stringify({user:S.user, items:S.items, places:S.places, donations:S.donations, codes:S.codes, team:S.team, receivers:S.receivers})); }
 function refresh(showToast){
   // From the menu (刷新资料): ask for a fresh read of the Sheet, not the ready copy
   return (showToast ? api('getData', S.token, {fresh:true}) : api('getData', S.token)).then(function(d){
@@ -930,8 +942,9 @@ const VIEWS = {
     if (!editing) h += '<p class="sub" style="margin-bottom:16px">'+(short?t('照着纸本表格填这几项就好。','Copy just these from the paper form.'):t('这些资料会印在表格上。','These details get printed on the form.'))+'</p>';
     if (canDonor || nameOnly) h += '<div class="field">'+lbl(t('供养人','Donor'),'req')+'<input class="in" data-f="donor" value="'+esc(f.donor)+'" maxlength="100" placeholder="Richie Tan"></div>';
     else h += '<div class="lockbox">'+icon('lock',18)+' '+(d0 && d0.anonymous ? t('不具名供养：资料只有管理员看得到。','Anonymous donor: details are visible to admins only.') : t('供养人资料只有负责人看得到。','Donor details are visible to leads only.'))+'</div>';
-    h += '<div class="two"><div class="field">'+lbl(t('收到日期','Date received'),'req')+'<input class="in" data-f="date" type="date" value="'+esc(f.date)+'"></div>'+
-      '<div class="field">'+lbl(t('接收人','Received by'),'req')+'<input class="in" data-f="receivedBy" value="'+esc(f.receivedBy)+'" maxlength="100" placeholder="Helen Tan"></div></div>';
+    h += '<div class="field">'+lbl(t('收到日期','Date received'),'req')+'<input class="in" data-f="date" type="date" value="'+esc(f.date)+'"></div>'+
+      '<div class="field" style="margin-bottom:8px">'+lbl(t('接收人','Received by'),'req')+'<input class="in" id="recvIn" data-f="receivedBy" value="'+esc(f.receivedBy)+'" maxlength="100" placeholder="'+t('点下面的名字，或自己输入','Tap a name below, or type one')+'"></div>'+
+      '<div id="recvChips">'+recvChipsHtml(f)+'</div>';
     if (canDonor) h += '<button type="button" class="anon'+(f.anonymous?' on':'')+'" data-a="anonToggle" role="checkbox" aria-checked="'+(f.anonymous?'true':'false')+'"><span class="cbx">'+icon('check',18)+'</span>'+
       '<span><b>'+t('供养人不具名','Donor wishes to stay anonymous')+'</b><br><span class="s">'+t('应用里显示为「无名氏」，只有管理员看得到姓名。','Shown as Anonymous; only admins see the name.')+'</span></span></button>';
     const more = (canDonor ? '<div class="field">'+lbl(t('供养人电话','Donor contact no.'),'opt')+'<input class="in" data-f="donorPhone" type="tel" inputmode="tel" value="'+esc(f.donorPhone)+'" placeholder="9123 4567"></div>' : '')+
@@ -967,8 +980,9 @@ const VIEWS = {
         (editing && !isLead() ? '<div class="lockbox" style="margin:0">'+icon('lock',18)+' '+t('只有负责人看得到','Visible to leads only')+'</div>'
           : '<input class="in" data-f="value" type="text" inputmode="decimal" value="'+esc(f.value)+'" placeholder="700">'+
             (!isLead() ? '<p class="sub" style="margin-top:6px">'+t('保存后只有负责人看得到。','Once saved, only leads can see it.')+'</p>' : ''))+'</div>'+
-      '<div class="two"><div class="field">'+lbl(t('购买收据','Receipt'),'opt')+'<div id="yn-receipt">'+ynSeg('receipt', f.receipt)+'</div></div>'+
-      '<div class="field">'+lbl(t('证书','Certificate'),'opt')+'<div id="yn-certificate">'+ynSeg('certificate', f.certificate)+'</div></div></div>'+
+      '<div class="two"><div class="field">'+lbl(t('购买收据','Receipt'),'opt')+'<div id="yn-receipt">'+ynSeg('receipt', f.receipt)+'</div><div id="doc-receipt">'+docBoxHtml('receipt')+'</div></div>'+
+      '<div class="field">'+lbl(t('证书','Certificate'),'opt')+'<div id="yn-certificate">'+ynSeg('certificate', f.certificate)+'</div><div id="doc-certificate">'+docBoxHtml('certificate')+'</div></div></div>'+
+      (f.docsKnown ? '<p class="sub doclock">'+icon('lock',16)+' '+t('收据、证书照片只有负责人看得到','Receipt and certificate photos are visible to leads only')+'</p>' : '')+
       '<div class="field">'+lbl(t('存放处','Storage'),'opt')+'<select class="in" data-f="placeId">'+placeSelect(f.placeId, t('未定存放处','No storage set'), NO_PLACE)+'</select>'+
       (isLead() ? '<p class="sub" style="margin-top:8px">'+t('找不到？','Not listed?')+' <button type="button" class="link" data-a="newPlaceFromItem">+ '+t('新存放处','New storage spot')+'</button></p>'
                 : '<p class="sub" style="margin-top:8px">'+t('找不到？先留「未定存放处」，在备注写存放处，负责人会更新。','Not listed? Leave it on "No storage set" and write the spot in Notes; a lead will update it.')+'</p>')+'</div>'+
@@ -1047,6 +1061,11 @@ const VIEWS = {
         [t('购买收据','Receipt'), esc(ynText(it.receipt))],
         [t('证书','Certificate'), esc(ynText(it.certificate))]
       ])+
+      (isLead() && ((it.receiptPhotos||[]).length || (it.certPhotos||[]).length) ?
+        '<p class="lbl">'+t('收据与证书','Receipt & certificate')+' '+icon('lock',16)+'</p><div class="docs" style="margin:0 0 16px">'+
+        (it.receiptPhotos||[]).map(function(id){ return '<button class="tilew" style="padding:0;cursor:pointer" data-a="viewDoc" data-id="'+esc(id)+'">'+photoTag(id, 300, 'tile')+'<span class="cv">'+t('收据','Receipt')+'</span></button>'; }).join('')+
+        (it.certPhotos||[]).map(function(id){ return '<button class="tilew" style="padding:0;cursor:pointer" data-a="viewDoc" data-id="'+esc(id)+'">'+photoTag(id, 300, 'tile')+'<span class="cv">'+t('证书','Certificate')+'</span></button>'; }).join('')+
+        '</div>' : '')+
       (d ? '<p class="lbl">'+t('供养记录','Record')+'</p><button class="row" style="border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;background:var(--card)" data-a="openDonation" data-id="'+esc(d.id)+'">'+
            '<div class="txt"><p class="name">'+esc(donName(d))+'</p><p class="meta">'+esc(d.date)+' · '+pieceCount(piecesOf(d.id).length)+'</p></div><span class="chev">'+icon('chev',20)+'</span></button>' : '')+
       '<p class="lbl">'+t('存放处','Storage')+'</p>'+
@@ -1296,15 +1315,18 @@ function openItemForm(id, donationId){
   const it = id ? itemById(id) : null;
   S.form = it ? { form:'piece', id:it.id, ref:it.ref, donationId:it.donationId, name:it.name, typeCode:it.type, matCode:it.material,
                   value:(it.value==null?'':it.value), receipt:it.receipt, certificate:it.certificate,
-                  placeId:(placeById(it.placeId)?it.placeId:NO_PLACE), notes:it.notes, photos:it.photos.map(function(x){return {id:x};}) }
+                  placeId:(placeById(it.placeId)?it.placeId:NO_PLACE), notes:it.notes, photos:it.photos.map(function(x){return {id:x};}),
+                  // receipt / certificate photos: leads see and change them; a collector's same-day edit leaves them alone
+                  docsKnown: isLead(), docs:{ receipt:(it.receiptPhotos||[]).map(function(x){return {id:x};}), certificate:(it.certPhotos||[]).map(function(x){return {id:x};}) } }
               : { form:'piece', id:'', donationId:donationId, name:'', typeCode:'', matCode:'', value:'', receipt:'', certificate:'',
-                  placeId:NO_PLACE, notes:'', photos:[] };
+                  placeId:NO_PLACE, notes:'', photos:[], docsKnown:true, docs:{receipt:[], certificate:[]} };
 }
 function openDonationForm(id, way){
   const d = id ? donById(id) : null;
+  S.recvAll = false;
   S.form = d ? { form:'donation', id:d.id, donor:d.donor||'', donorPhone:d.donorPhone||'', anonymous:!!d.anonymous, date:d.dateIso, receivedBy:d.receivedBy,
                  receivedByPhone:d.receivedByPhone, witness:d.witness, notes:d.notes, formMode:d.formMode, photos:(d.formPhotos||[]).map(function(x){return {id:x};}) }
-             : { form:'donation', id:'', donor:'', donorPhone:'', anonymous:false, date:todayIso(), receivedBy:(S.user && S.user.name) || '',
+             : { form:'donation', id:'', donor:'', donorPhone:'', anonymous:false, date:todayIso(), receivedBy:'',
                  receivedByPhone:'', witness:'', notes:'', formMode:way || 'Print', more:false, photos:[] };
 }
 function openPlaceForm(id){
@@ -1313,6 +1335,22 @@ function openPlaceForm(id){
              : { form:'place', id:'', area:'', spot:'', notes:'', photos:[] };
 }
 function showFormErr(msg){ const e=$('#formErr'); if (e){ e.textContent = msg; e.hidden = !msg; } }
+/** 接收人 buttons: 我 first, then people who received something recently, then the rest of the team. */
+function recvChipsHtml(f){
+  const me = (S.user && S.user.name) || '';
+  const cur = String(f.receivedBy||'').trim().toLowerCase();
+  const others = (S.receivers||[]).filter(function(n){ return n && n !== me; });
+  const shown = S.recvAll ? others : others.slice(0, 5);
+  const btn = function(n, isMe){
+    const on = cur && cur === n.toLowerCase();
+    return '<button type="button" class="rchip'+(isMe?' me':'')+(on?' on':'')+'" data-a="pickRecv" data-v="'+esc(n)+'">'+(isMe?t('我','Me')+' · ':'')+esc(n)+'</button>';
+  };
+  return '<div class="rchips">'+(me ? btn(me, true) : '')+shown.map(function(n){ return btn(n, false); }).join('')+
+    (others.length > shown.length ? '<button type="button" class="rchip" data-a="recvMore">'+t('其他人…','Others…')+'</button>' : '')+'</div>'+
+    '<p class="sub" style="margin-bottom:16px">'+t('谁亲手收到这份供养，就选谁。','Choose whoever physically received it.')+'</p>';
+}
+function renderRecvChips(){ const b = $('#recvChips'); if (b && S.form) b.innerHTML = recvChipsHtml(S.form); }
+
 function formProblem(msg){ showFormErr(msg); const e=$('#formErr'); if (e && e.scrollIntoView) e.scrollIntoView({block:'center'}); }
 
 /* ───────── Pop-ups ───────── */
@@ -1423,13 +1461,13 @@ function startUpload(f, e){
   if (e.id) return Promise.resolve(e.id);
   if (e.up) return e.up;
   e.st = 'up';
-  e.up = api('uploadPhoto', S.token, e.data, f.form==='donation' ? 'form' : 'photo').then(function(id){
+  e.up = api('uploadPhoto', S.token, e.data, e.kind || (f.form==='donation' ? 'form' : 'photo')).then(function(id){
     e.id = id; e.st = 'ok'; e.up = null; S.photoCache[id] = e.data;
-    if (S.form===f) renderPhotos();
+    if (S.form===f) { if (e.kind==='doc') { renderDocs('receipt'); renderDocs('certificate'); } else renderPhotos(); }
     return id;
   }, function(err){
     e.st = 'err'; e.up = null;          // tried again when the form is saved
-    if (S.form===f) renderPhotos();
+    if (S.form===f) { if (e.kind==='doc') { renderDocs('receipt'); renderDocs('certificate'); } else renderPhotos(); }
     throw err;
   });
   e.up.catch(function(){});
@@ -1437,7 +1475,8 @@ function startUpload(f, e){
 }
 /** At save: wait for photos still on their way, and retry any that didn't go through. */
 function uploadPending(f){
-  const pend = (f.photos||[]).filter(function(e){ return !e.id; });
+  const all = (f.photos||[]).concat(f.docsKnown && f.docs ? (f.receipt==='Yes' ? f.docs.receipt : []).concat(f.certificate==='Yes' ? f.docs.certificate : []) : []);
+  const pend = all.filter(function(e){ return !e.id; });
   const total = pend.length;
   if (!total) return Promise.resolve();
   const title = t('上传 '+total+' 张照片…','Uploading '+total+' photo'+(total>1?'s':'')+'…');
@@ -1449,6 +1488,33 @@ function uploadPending(f){
   })).then(function(){ if (firstErr) throw firstErr; });
 }
 function photoIds(f){ return (f.photos||[]).map(function(e){ return e.id; }); }
+const MAX_DOCS = 3;
+function docIds(f, k){ return f.docsKnown && f[k]==='Yes' ? ((f.docs && f.docs[k]) || []).map(function(e){ return e.id; }) : []; }
+/** Under 购买收据 / 证书: once 有 is chosen, an optional button to photograph the paper. */
+function docBoxHtml(k){
+  const f = S.form;
+  if (!f || !f.docsKnown || f[k] !== 'Yes') return '';
+  const list = (f.docs && f.docs[k]) || [];
+  return (list.length ? '<div class="docs">'+list.map(function(e, i){
+      return '<div class="tilew">'+(e.data ? '<img src="'+e.data+'" alt="">' : photoTag(e.id, 300, 'tile'))+
+        (e.st==='up' ? '<span class="st up"><i class="mspin"></i></span>' : e.st==='err' ? '<span class="st err">'+t('未上传','Not sent')+'</span>' : '')+
+        (e.st==='ok' ? '<span class="okb">'+icon('check',18)+'</span>' : '')+
+        '<button type="button" class="rm" data-a="rmDoc" data-k="'+k+'" data-i="'+i+'" aria-label="'+t('删除照片','Remove photo')+'">×</button></div>';
+    }).join('')+'</div>' : '')+
+    (list.length < MAX_DOCS ? '<button type="button" class="docbtn" data-a="pickDoc" data-k="'+k+'">'+icon('camera',20)+
+      (k==='receipt' ? t('拍收据','Photo of receipt') : t('拍证书','Photo of certificate'))+'</button>' : '');
+}
+function renderDocs(k){ const b = $('#doc-'+k); if (b) b.innerHTML = docBoxHtml(k); }
+function onDocPicked(e){
+  const file = (e.target.files || [])[0]; e.target.value = '';
+  const form = S.form, k = S.docTarget;
+  if (!file || !form || !form.docs || !k) return;
+  // receipts and certificates keep more detail so the small print stays readable
+  compressImage(file, 1800, 0.8).then(function(d){
+    const en = {data:d, kind:'doc'}; form.docs[k].push(en); startUpload(form, en);
+    if (S.form===form) renderDocs(k);
+  }).catch(function(){ toast(errMsg('PHOTO_INVALID'), true); });
+}
 
 function runSave(retryFn, call, onSaved, label){
   if (S.saving) return;
@@ -1485,7 +1551,8 @@ function submitItem(){
   runSave(submitItem, function(f){
     return api('saveItem', S.token, { id:f.id, donationId:f.donationId, name:f.name, type:f.typeCode, material:f.matCode,
       value:f.value, receipt:f.receipt, certificate:f.certificate,
-      placeId:f.placeId || '', unplaced:!f.placeId, notes:f.notes, photoIds:photoIds(f), reqId:f.reqId });
+      placeId:f.placeId || '', unplaced:!f.placeId, notes:f.notes, photoIds:photoIds(f), reqId:f.reqId,
+      receiptPhotoIds: f.docsKnown ? docIds(f, 'receipt') : undefined, certPhotoIds: f.docsKnown ? docIds(f, 'certificate') : undefined });
   }, function(saved, f){
     upsert(S.items, saved); S.items.sort(byRef); saveCache();
     // Keep what a collector typed for this session's printed form (the server won't send values back to them)
@@ -1500,7 +1567,7 @@ function submitDonation(){
   const askName = !f.id || (d0 && !d0.nameHidden);
   if (askName && !String(f.donor).trim()) return formProblem(errMsg('DONOR_REQUIRED'));
   if (!f.date) return formProblem(errMsg('DATE_REQUIRED'));
-  if (!String(f.receivedBy).trim()) return formProblem(errMsg('RECEIVED_BY_REQUIRED'));
+  if (!String(f.receivedBy).trim()) { showFormErr(errMsg('RECEIVED_BY_REQUIRED')); const ri = $('#recvIn'); if (ri) { ri.classList.add('need'); if (ri.scrollIntoView) ri.scrollIntoView({block:'center'}); } return; }
   if (S.picking) return formProblem(t('照片还在处理，请稍等。','Photos are still being prepared. One moment.'));
   runSave(submitDonation, function(f){
     return api('saveDonation', S.token, { id:f.id, donor:f.donor, donorPhone:f.donorPhone, anonymous:!!f.anonymous, date:f.date, receivedBy:f.receivedBy,
@@ -1641,6 +1708,7 @@ document.addEventListener('click', function(e){
       const k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
       S.form[k] = S.form[k]===v ? '' : v;
       $('#yn-'+k).innerHTML = ynSeg(k, S.form[k]);
+      if (k==='receipt' || k==='certificate') renderDocs(k);
       break;
     }
     case 'pickCode': {
@@ -1649,6 +1717,23 @@ document.addEventListener('click', function(e){
       showFormErr(''); renderCodeBox(); break;
     }
     case 'codeSave': saveCode(el); break;
+    case 'pickRecv': {
+      const n = el.getAttribute('data-v'), f = S.form; if (!f) break;
+      f.receivedBy = n;
+      const inp = $('#recvIn'); if (inp) { inp.value = n; inp.classList.remove('need'); }
+      // 我: also fill in my number if the receiver's number is still empty
+      if (S.user && n === S.user.name && !String(f.receivedByPhone||'').trim() && S.phone) {
+        f.receivedByPhone = prettyPhone(S.phone);
+        const pin = document.querySelector('[data-f="receivedByPhone"]'); if (pin) pin.value = f.receivedByPhone;
+        if (typeof refreshFoldChips === 'function') refreshFoldChips();
+      }
+      showFormErr(''); renderRecvChips(); break;
+    }
+    case 'pickDoc': S.docTarget = el.getAttribute('data-k'); $('#docIn').click(); break;
+    case 'rmDoc': { const k = el.getAttribute('data-k'); S.form.docs[k].splice(Number(el.getAttribute('data-i')), 1); renderDocs(k); break; }
+    case 'viewDoc': modalShow(photoTag(el.getAttribute('data-id'), 1600, 'docbig')+
+        '<button class="btn-out" style="margin-top:12px" data-a="mClose">'+t('关闭','Close')+'</button>'); break;
+    case 'recvMore': S.recvAll = true; renderRecvChips(); break;
     case 'anonToggle': S.form.anonymous = !S.form.anonymous; el.classList.toggle('on', S.form.anonymous); el.setAttribute('aria-checked', S.form.anonymous ? 'true' : 'false'); break;
     case 'coverPhoto': {
       const i = Number(el.getAttribute('data-i'));
@@ -1682,11 +1767,13 @@ document.addEventListener('input', function(e){
     S.form[f] = tg.value; showFormErr('');
     if (f==='name' && S.form.form==='piece' && !S.form.id) { autoCodes(S.form); renderCodeBox(); }
     if (S.form.form==='donation') refreshFoldChips();
+    if (f==='receivedBy') { tg.classList.remove('need'); renderRecvChips(); }
   }
 });
 document.addEventListener('change', function(e){
   const tg = e.target;
   if (tg.id==='camIn' || tg.id==='galIn') return onPhotoPicked(e);
+  if (tg.id==='docIn') return onDocPicked(e);
   if (tg.id==='formCamIn' || tg.id==='formGalIn') return onFormShot(e);
   const kind = tg.getAttribute && tg.getAttribute('data-code');
   if (kind && S.form) {
