@@ -5,6 +5,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>供金饰百宝 · 供养登记</title>
+<!-- Home-screen icon and name (files sit next to index.html on GitHub) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<meta name="theme-color" content="#0f1a30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="供养登记">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
   :root{
     --navy:#0f1a30; --navy2:#1b2a48; --gold:#d8b46a; --gold-ink:#8a6324; --cream:#f6eddb; --paper:#fbf6ec; --card:#fff;
@@ -208,6 +217,11 @@
   .tilew .pick{display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer}
   .tilew img{width:100%;height:100%;object-fit:cover;display:block}
   .tilew .cv{position:absolute;left:0;right:0;bottom:0;background:rgba(30,74,66,.92);color:#fff;text-align:center;font-weight:600;padding:2px 0;pointer-events:none}
+  .tilew .st{position:absolute;left:0;right:0;bottom:0;color:#fff;text-align:center;font-weight:600;padding:2px 0;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:6px}
+  .tilew .st.up{background:rgba(42,38,32,.78)}
+  .tilew .st.err{background:rgba(179,38,30,.9)}
+  .tilew .okb{position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .mspin{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
   .tilew .rm{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
   #photoBox.need .tiles-empty{border-color:var(--bad, #b3261e);color:var(--bad, #b3261e);background:#fdf1f0}
   .tiles-empty{border:1px dashed var(--in-line);border-radius:12px;height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--faint);margin-bottom:12px;gap:4px}
@@ -562,7 +576,8 @@ function onPhotoPicked(e){
     return p.then(function(){
       // signed forms keep more detail so the writing stays readable
       const big = form.form==='donation';
-      return compressImage(f, big?1800:1280, big?0.8:0.72).then(function(d){ form.photos.push({data:d}); if (S.form===form) renderPhotos(); })
+      return compressImage(f, big?1800:1280, big?0.8:0.72).then(function(d){
+          const e = {data:d}; form.photos.push(e); startUpload(form, e); if (S.form===form) renderPhotos(); })
         .catch(function(err){ toast(errMsg(err), true); });
     });
   }, Promise.resolve()).then(function(){ S.picking = false; if (S.form===form) renderPhotos(); });
@@ -1228,7 +1243,10 @@ function renderPhotos(){
     h += '<div class="tiles">' + ph.map(function(e, i){
       return '<div class="tilew"><button type="button" class="pick" data-a="coverPhoto" data-i="'+i+'" aria-label="'+t('设为封面','Make cover')+'">'+
         (e.data ? '<img src="'+e.data+'" alt="">' : photoTag(e.id, 300, 'tile'))+'</button>'+
-        (i===0 && !isForm ? '<span class="cv">'+t('封面','Cover')+'</span>' : '')+
+        (e.st==='up' ? '<span class="st up"><i class="mspin"></i>'+t('上传中','Uploading')+'</span>'
+          : e.st==='err' ? '<span class="st err">'+t('未上传','Not sent')+'</span>'
+          : (i===0 && !isForm ? '<span class="cv">'+t('封面','Cover')+'</span>' : ''))+
+        (e.st==='ok' ? '<span class="okb" aria-label="'+t('已上传','Uploaded')+'">'+icon('check',18)+'</span>' : '')+
         '<button type="button" class="rm" data-a="rmPhoto" data-i="'+i+'" aria-label="'+t('删除照片','Remove photo')+'">×</button></div>';
     }).join('') + (S.picking ? '<div class="tilew" style="display:flex;align-items:center;justify-content:center"><div class="spin"></div></div>' : '') + '</div>';
   }
@@ -1400,6 +1418,24 @@ function saveCode(btn){
 }
 
 /** Upload photos that aren't in Drive yet, all at the same time. Already-uploaded ones are kept on retry. */
+/** Start sending one photo now, while the volunteer carries on filling in the form. */
+function startUpload(f, e){
+  if (e.id) return Promise.resolve(e.id);
+  if (e.up) return e.up;
+  e.st = 'up';
+  e.up = api('uploadPhoto', S.token, e.data, f.form==='donation' ? 'form' : 'photo').then(function(id){
+    e.id = id; e.st = 'ok'; e.up = null; S.photoCache[id] = e.data;
+    if (S.form===f) renderPhotos();
+    return id;
+  }, function(err){
+    e.st = 'err'; e.up = null;          // tried again when the form is saved
+    if (S.form===f) renderPhotos();
+    throw err;
+  });
+  e.up.catch(function(){});
+  return e.up;
+}
+/** At save: wait for photos still on their way, and retry any that didn't go through. */
 function uploadPending(f){
   const pend = (f.photos||[]).filter(function(e){ return !e.id; });
   const total = pend.length;
@@ -1408,9 +1444,8 @@ function uploadPending(f){
   let done = 0, firstErr = null;
   modalSaving(title, 0, total);
   return Promise.all(pend.map(function(e){
-    return api('uploadPhoto', S.token, e.data, f.form==='donation' ? 'form' : 'photo').then(function(id){
-      e.id = id; S.photoCache[id] = e.data; done++; modalSaving(title, done, total);
-    }).catch(function(err){ if (!firstErr) firstErr = err; });
+    return startUpload(f, e).then(function(){ done++; modalSaving(title, done, total); })
+      .catch(function(err){ if (!firstErr) firstErr = err; });
   })).then(function(){ if (firstErr) throw firstErr; });
 }
 function photoIds(f){ return (f.photos||[]).map(function(e){ return e.id; }); }
