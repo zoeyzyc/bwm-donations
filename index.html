@@ -102,7 +102,7 @@
 
   .tabs{position:fixed;bottom:0;left:0;right:0;z-index:10;background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(8px + env(safe-area-inset-bottom))}
   .tabs-inner{max-width:560px;margin:0 auto;display:flex;width:100%;justify-content:space-around}
-  .tab{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);padding:4px 8px;cursor:pointer;flex:1}
+  .tab{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);padding:4px 0;cursor:pointer;flex:1;min-width:0;white-space:nowrap}
   .tab.on{color:var(--green);font-weight:700}
 
   .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 16px;border-radius:12px;
@@ -358,8 +358,8 @@ function errCode(e){ const m = errText(e); const k = m.match(/[A-Z_]{5,}(:\d+)?/
 const GENERIC = function(){ return t('出了问题，请再试一次。','Something went wrong. Try again.'); };
 function errMsg(e){
   const raw = errText(e), c = errCode(e);
-  if (c.indexOf('PLACE_NOT_EMPTY')===0){ const n=c.split(':')[1]||''; return t('这里还有 '+n+' 件物品，先移走才能删除。', n+' pieces are still here. Move them first.'); }
-  if (c.indexOf('DONATION_NOT_EMPTY')===0){ const n=c.split(':')[1]||''; return t('这份供养还有 '+n+' 件物品，先移除它们。','This donation still has '+n+' pieces. Remove them first.'); }
+  if (c.indexOf('PLACE_NOT_EMPTY')===0){ const n=c.split(':')[1]||''; return t('这里还有 '+n+' 件供养品，先移走才能删除。', n+' items are still here. Move them first.'); }
+  if (c.indexOf('DONATION_NOT_EMPTY')===0){ const n=c.split(':')[1]||''; return t('这份供养记录还有 '+n+' 件供养品，先移除它们。','This record still has '+n+' items. Remove them first.'); }
   if (c.indexOf('PIN_WRONG')===0){ const n=c.split(':')[1]||''; return t('密码不对。还可以试 '+n+' 次。','Wrong PIN. '+n+' tries left.'); }
   if (raw.indexOf('CODE_TAKEN:')>=0){ const n = bi(raw.split('CODE_TAKEN:')[1].trim()); return t('这个代码已经用了：'+n+'。','That code is already used for '+n+'.'); }
   const M = {
@@ -373,12 +373,12 @@ function errMsg(e){
     PIN_ALREADY_SET:['你已经设了密码，请直接登入。','You already have a PIN. Sign in with it.'],
     ALREADY_REGISTERED:['这个号码已经注册了，请直接登入。','This number is already registered. Sign in instead.'],
     PHONE_INVALID:['请输入正确的手机号码。','Enter a valid mobile number.'],
-    NAME_REQUIRED:['请填写品名。','Enter what the piece is.'],
+    NAME_REQUIRED:['请填写品名。','Enter what the item is.'],
     AREA_REQUIRED:['请填写区域。','Enter an area.'],
-    PLACE_EXISTS:['这个地点已经有了。','This place already exists.'],
-    PLACE_NOT_FOUND:['这个地点已被移除，请刷新。','This place was removed. Refresh and try again.'],
-    ITEM_NOT_FOUND:['这件物品已被移除，请刷新。','This piece was removed. Refresh and try again.'],
-    DONATION_NOT_FOUND:['这份供养已被移除，请刷新。','This donation was removed. Refresh and try again.'],
+    PLACE_EXISTS:['这个存放处已经有了。','This storage spot already exists.'],
+    PLACE_NOT_FOUND:['这个存放处已被移除，请刷新。','This storage spot was removed. Refresh and try again.'],
+    ITEM_NOT_FOUND:['这件供养品已被移除，请刷新。','This item was removed. Refresh and try again.'],
+    DONATION_NOT_FOUND:['这份供养记录已被移除，请刷新。','This record was removed. Refresh and try again.'],
     NOT_ALLOWED:['这一步要负责人来做。','A lead needs to do this.'],
     NOT_SELF:['不能更改自己的权限。','You can\'t change your own access.'],
     PHOTO_INVALID:['照片读不到，请换一张。','Couldn\'t read that photo. Try another.'],
@@ -412,7 +412,7 @@ function donById(id){ return S.donations.filter(function(d){return d.id===id;})[
 function codeObj(kind, code){ return S.codes.filter(function(c){return c.kind===kind && c.code===code;})[0]; }
 function codeName(kind, code){ const c = codeObj(kind, code); return c ? bi(c.name) : code; }
 function codesOf(kind){ return S.codes.filter(function(c){return c.kind===kind;}); }
-function placeLabel(p){ return p ? p.area + (p.spot ? ' · '+p.spot : '') : t('未定位置','No place yet'); }
+function placeLabel(p){ return p ? p.area + (p.spot ? ' · '+p.spot : '') : t('未定存放处','No storage set'); }
 function prettyPhone(p){
   let d = String(p||'').replace(/\D/g,'');
   if (d.length===10 && d.indexOf('65')===0) d = d.slice(2);
@@ -429,13 +429,13 @@ function uniq(arr){ return arr.filter(function(v,i){return v && arr.indexOf(v)==
 function todayIso(){ const d = new Date(Date.now() + 8*3600*1000); return d.toISOString().slice(0,10); }
 function todayDmy(){ const s = todayIso(); return s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4); }
 function anonLabel(){ return t('无名氏','Anonymous'); }
-function donName(d){ return !d ? '' : d.nameHidden ? (d.anonymous ? anonLabel() : t('供养','Donation')) : (d.donor || t('供养','Donation')); }
+function donName(d){ return !d ? '' : d.nameHidden ? (d.anonymous ? anonLabel() : t('供养记录','Record')) : (d.donor || t('供养记录','Record')); }
 function donTitle(d){ return d ? donName(d)+' · '+d.date : ''; }
 function hiddenTag(){ return '<span class="hid">'+icon('lock',16)+' '+t('已隐藏','Hidden')+'</span>'; }
 function missingPhoto(d){ return d && !d.formCount; }
 function wayLabel(m){ return m==='Print' ? t('打印','Printed') : m==='Write' ? t('手写','Handwritten') : ''; }
 function roleLabel(r){ return r==='admin' ? t('管理员','Admin') : (r==='poc' || r==='staff') ? t('负责人','Lead') : t('收集义工','Collector'); }
-function pieceCount(n){ return t(n+' 件', n+(n===1?' piece':' pieces')); }
+function pieceCount(n){ return t(n+' 件', n+(n===1?' item':' items')); }
 
 let toastTimer;
 function toast(msg, isErr){
@@ -677,8 +677,8 @@ function render(){
 function tabsHtml(on){
   function tb(k, ic, label){ return '<button class="tab'+(on===k?' on':'')+'" data-a="tab" data-t="'+k+'">'+icon(ic)+'<span>'+label+'</span></button>'; }
   if (!isLead()) return '<div class="tabs-inner">'+tb('home','home',t('首页','Home'))+tb('donations','gift',t('我的登记','My records'))+'</div>';
-  return '<div class="tabs-inner">'+tb('home','home',t('首页','Home'))+tb('items','box',t('物品','Pieces'))+tb('donations','gift',t('供养','Donations'))+
-    tb('places','pin',t('地点','Places'))+tb('team','team',t('团队','Team'))+'</div>';
+  return '<div class="tabs-inner">'+tb('home','home',t('首页','Home'))+tb('items','box',t('供养品','Items'))+tb('donations','gift',t('供养记录','Records'))+
+    tb('places','pin',t('存放处','Storage'))+tb('team','team',t('团队','Team'))+'</div>';
 }
 function renderLoadError(){
   $('#main').innerHTML = '<div class="center"><p>'+t('载入失败','Couldn\'t load')+'</p><button class="btn" style="width:auto;padding:12px 24px" data-a="retry">'+t('再试','Try again')+'</button></div>';
@@ -810,8 +810,8 @@ const VIEWS = {
     const newCodes = S.codes.filter(function(c){ return c.toCheck; });
     const unplaced = S.items.filter(function(i){ return !placeById(i.placeId); });
     h += big +
-      '<div class="stats"><div class="st"><b>'+donToday.length+'</b><span>'+t('今日供养','Donations today')+'</span></div>'+
-      '<div class="st"><b>'+itToday.length+'</b><span>'+t('今日物品','Pieces today')+'</span></div>'+
+      '<div class="stats"><div class="st"><b>'+donToday.length+'</b><span>'+t('今日记录','Records today')+'</span></div>'+
+      '<div class="st"><b>'+itToday.length+'</b><span>'+t('今日供养品','Items today')+'</span></div>'+
       '<div class="st"><b>'+people.length+'</b><span>'+t('今日义工','Volunteers today')+'</span></div></div>';
     const todo = [];
     if (miss.length) todo.push('<button class="card" data-a="fixPhotos">'+icon('camera',20)+' '+t(miss.length+' 份表格还没拍照', miss.length+' form'+(miss.length>1?'s':'')+' not photographed')+
@@ -821,10 +821,10 @@ const VIEWS = {
       todo.push('<button class="card" data-a="checkCodes">✦ '+(c.kind==='Type'?t('新类型','New type'):t('新材质','New material'))+'「'+esc(bi(c.name))+' '+esc(c.code)+'」'+
         '<span class="s">'+esc(c.addedBy)+' '+t('新增 · 请看看对不对','added this · please check it')+'</span></button>');
     });
-    if (unplaced.length) todo.push('<button class="card" data-a="showUnplaced">'+icon('pin',20)+' '+t(unplaced.length+' 件物品未定位置', unplaced.length+' piece'+(unplaced.length>1?'s':'')+' with no place yet')+'</button>');
+    if (unplaced.length) todo.push('<button class="card" data-a="showUnplaced">'+icon('pin',20)+' '+t(unplaced.length+' 件供养品未定存放处', unplaced.length+' item'+(unplaced.length>1?'s':'')+' with no storage set')+'</button>');
     if (todo.length) h += '<div class="sec">'+t('需要处理','Needs attention')+'</div>'+todo.join('');
-    h += '<div class="sec" style="margin-top:14px">'+t('最近的供养','Recent donations')+(S.donations.length?'<button class="link" data-a="tab" data-t="donations">'+t('全部','All')+' ›</button>':'')+'</div></div>';
-    h += S.donations.length ? S.donations.slice(0,5).map(donRow).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有供养。点上面的按钮开始。','No donations yet. Tap the button above to start.')+'</div>';
+    h += '<div class="sec" style="margin-top:14px">'+t('最近的供养记录','Recent records')+(S.donations.length?'<button class="link" data-a="tab" data-t="donations">'+t('全部','All')+' ›</button>':'')+'</div></div>';
+    h += S.donations.length ? S.donations.slice(0,5).map(donRow).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有供养记录。点上面的按钮开始。','No records yet. Tap the button above to start.')+'</div>';
     return h;
   },
 
@@ -870,8 +870,8 @@ const VIEWS = {
     } else h += more;
     if (editing && canDonor) h += lbl(t('签好的表格照片','Photo of the signed form'),'opt')+photoFieldHtml();
     h += '<p class="err-text" id="formErr" hidden></p>'+
-      '<button class="btn" id="saveBtn" type="submit">'+(editing?t('保存','Save'):t('下一步：加入物品','Next: add pieces'))+'</button>'+
-      (editing && isLead() ? '<button type="button" class="btn-danger" data-a="removeDonation">'+t('移除这份供养','Remove donation')+'</button>' : '')+
+      '<button class="btn" id="saveBtn" type="submit">'+(editing?t('保存','Save'):t('下一步：加入供养品','Next: add items'))+'</button>'+
+      (editing && isLead() ? '<button type="button" class="btn-danger" data-a="removeDonation">'+t('移除这份供养记录','Remove record')+'</button>' : '')+
       '</form>';
     return h;
   },
@@ -879,9 +879,9 @@ const VIEWS = {
   itemForm: function(){
     const f = S.form, editing = !!f.id, d = donById(f.donationId);
     const n = piecesOf(f.donationId).length + (editing ? 0 : 1);
-    return topBar(editing ? t('修改物品','Edit piece') : t('加入物品','Add a piece'), {k: editing ? '' : t('第 '+n+' 件','Piece '+n)})+
+    return topBar(editing ? t('修改供养品','Edit item') : t('加入供养品','Add an item'), {k: editing ? '' : t('第 '+n+' 件','Item '+n)})+
       '<form class="pad" id="itemFormEl" novalidate>'+
-      (d ? '<div class="ctx">'+t('供养','Donation')+'：<b>'+esc(donTitle(d))+'</b></div>' : '')+
+      (d ? '<div class="ctx">'+t('供养记录','Record')+'：<b>'+esc(donTitle(d))+'</b></div>' : '')+
       '<div class="field">'+lbl(t('品名','What is it'),'req')+'<input class="in" data-f="name" value="'+esc(f.name)+'" maxlength="200" placeholder="'+t('金戒指（花纹）','gold ring with flower carving')+'"></div>'+
       '<div id="codeBox"></div>'+
       '<div class="field">'+lbl(t('估价 (S$)','Estimated value (S$)'),'opt')+
@@ -890,14 +890,14 @@ const VIEWS = {
             (!isLead() ? '<p class="sub" style="margin-top:6px">'+t('保存后只有负责人看得到。','Once saved, only leads can see it.')+'</p>' : ''))+'</div>'+
       '<div class="two"><div class="field">'+lbl(t('购买收据','Receipt'),'opt')+'<div id="yn-receipt">'+ynSeg('receipt', f.receipt)+'</div></div>'+
       '<div class="field">'+lbl(t('证书','Certificate'),'opt')+'<div id="yn-certificate">'+ynSeg('certificate', f.certificate)+'</div></div></div>'+
-      '<div class="field">'+lbl(t('放在哪里','Where it is'),'opt')+'<select class="in" data-f="placeId">'+placeSelect(f.placeId, t('未定位置','No place yet'), NO_PLACE)+'</select>'+
-      (isLead() ? '<p class="sub" style="margin-top:8px">'+t('找不到？','Not listed?')+' <button type="button" class="link" data-a="newPlaceFromItem">+ '+t('新地点','New place')+'</button></p>'
-                : '<p class="sub" style="margin-top:8px">'+t('找不到？先留「未定位置」，在备注写放在哪里，负责人会更新。','Not listed? Leave it on "No place yet" and write the spot in Notes; a lead will update it.')+'</p>')+'</div>'+
-      lbl(t('物品照片','Photos of the piece'),'opt')+photoFieldHtml()+
+      '<div class="field">'+lbl(t('存放处','Storage'),'opt')+'<select class="in" data-f="placeId">'+placeSelect(f.placeId, t('未定存放处','No storage set'), NO_PLACE)+'</select>'+
+      (isLead() ? '<p class="sub" style="margin-top:8px">'+t('找不到？','Not listed?')+' <button type="button" class="link" data-a="newPlaceFromItem">+ '+t('新存放处','New storage spot')+'</button></p>'
+                : '<p class="sub" style="margin-top:8px">'+t('找不到？先留「未定存放处」，在备注写存放处，负责人会更新。','Not listed? Leave it on "No storage set" and write the spot in Notes; a lead will update it.')+'</p>')+'</div>'+
+      lbl(t('供养品照片','Photos of the item'),'opt')+photoFieldHtml()+
       '<div class="field">'+lbl(t('备注','Notes'),'opt')+'<textarea class="in" data-f="notes" maxlength="1000">'+esc(f.notes)+'</textarea></div>'+
       '<p class="err-text" id="formErr" hidden></p>'+
       '<button class="btn" id="saveBtn" type="submit">'+(editing?t('保存','Save'):t('保存，领编号','Save and get the ref. no.'))+'</button>'+
-      (editing && isLead() ? '<button type="button" class="btn-danger" data-a="removeItem">'+t('移除物品','Remove piece')+'</button>' : '')+
+      (editing && isLead() ? '<button type="button" class="btn-danger" data-a="removeItem">'+t('移除供养品','Remove item')+'</button>' : '')+
       '</form>';
   },
 
@@ -905,7 +905,7 @@ const VIEWS = {
     const it = itemById(S.params.id); if (!it) return VIEWS.home();
     const d = donById(it.donationId), write = d && d.formMode === 'Write';
     const n = piecesOf(it.donationId).length;
-    return topBar(it.name, {back:false, k: t('已保存 · 第 '+n+' 件','Saved · piece '+n)})+'<div class="pad">'+
+    return topBar(it.name, {back:false, k: t('已保存 · 第 '+n+' 件','Saved · item '+n)})+'<div class="pad">'+
       '<div class="okc">'+icon('check',34)+'</div>'+
       '<div class="refcard"><div>'+t('请写在：','Write it on:')+'</div><div class="r">'+esc(it.ref)+'</div>'+
       '<div class="w">'+(write ? '① '+t('表格「Item Ref. No.」栏','the form\'s "Item Ref. No." column')+'<br>② '+t('供养牌「流水编号」','the 供养牌 "流水编号" line')
@@ -938,18 +938,18 @@ const VIEWS = {
     const used = uniq(S.items.map(function(i){return i.type;}));
     const nNone = S.items.filter(function(i){ return !placeById(i.placeId); }).length;
     if (S.typeFilter===NONE_FILTER ? !nNone : (S.typeFilter && used.indexOf(S.typeFilter)<0)) S.typeFilter='';
-    return topBar(t('物品','Pieces'), {back:false, k: pieceCount(S.items.length)})+
+    return topBar(t('供养品','Items'), {back:false, k: pieceCount(S.items.length)})+
       '<div class="pad" style="padding-bottom:0"><label class="search">'+icon('search',20)+
-      '<input id="searchIn" type="search" placeholder="'+t('搜索编号、品名或供养人','Search ref. no., piece or donor')+'" value="'+esc(S.search)+'" autocomplete="off"></label></div>'+
+      '<input id="searchIn" type="search" placeholder="'+t('搜索编号、品名或供养人','Search ref. no., item or donor')+'" value="'+esc(S.search)+'" autocomplete="off"></label></div>'+
       '<div class="chips"><button class="chip'+(S.typeFilter?'':' on')+'" data-a="typeFilter" data-v="">'+t('全部','All')+'</button>'+
-      (nNone ? '<button class="chip warn'+(S.typeFilter===NONE_FILTER?' on':'')+'" data-a="typeFilter" data-v="'+NONE_FILTER+'">'+t('未定位置','No place')+' ('+nNone+')</button>' : '')+
+      (nNone ? '<button class="chip warn'+(S.typeFilter===NONE_FILTER?' on':'')+'" data-a="typeFilter" data-v="'+NONE_FILTER+'">'+t('未定存放处','No storage')+' ('+nNone+')</button>' : '')+
       used.map(function(c){ return '<button class="chip'+(S.typeFilter===c?' on':'')+'" data-a="typeFilter" data-v="'+esc(c)+'">'+esc(codeName('Type', c))+'</button>'; }).join('')+
       '</div><div id="itemList"></div>';
   },
 
   item: function(){
     const it = itemById(S.params.id);
-    if (!it) return '<div class="empty">'+t('找不到这件物品','Piece not found')+'</div>';
+    if (!it) return '<div class="empty">'+t('找不到这件供养品','Item not found')+'</div>';
     const p = placeById(it.placeId), d = donById(it.donationId);
     const hist = [];
     if (d) hist.push(esc(d.date)+' · '+t('接收','Received by')+' '+esc(d.receivedBy));
@@ -969,12 +969,12 @@ const VIEWS = {
         [t('购买收据','Receipt'), esc(ynText(it.receipt))],
         [t('证书','Certificate'), esc(ynText(it.certificate))]
       ])+
-      (d ? '<p class="lbl">'+t('供养','Donation')+'</p><button class="row" style="border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;background:var(--card)" data-a="openDonation" data-id="'+esc(d.id)+'">'+
+      (d ? '<p class="lbl">'+t('供养记录','Record')+'</p><button class="row" style="border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;background:var(--card)" data-a="openDonation" data-id="'+esc(d.id)+'">'+
            '<div class="txt"><p class="name">'+esc(donName(d))+'</p><p class="meta">'+esc(d.date)+' · '+pieceCount(piecesOf(d.id).length)+'</p></div><span class="chev">'+icon('chev',20)+'</span></button>' : '')+
-      '<p class="lbl">'+t('放在哪里','Where it is')+'</p>'+
+      '<p class="lbl">'+t('存放处','Storage')+'</p>'+
       (p ? '<button class="pcard" data-a="'+(isLead()?'openPlace':'')+'" data-id="'+esc(it.placeId)+'">'+photoTag(p.photos[0], 600, 'pimg')+
            '<div class="cap"><span>'+esc(placeLabel(p))+'</span>'+(isLead()?icon('chev',20):'')+'</div></button>'
-         : '<div class="unplaced"><p>'+t('未定位置','No place yet')+'</p>'+(it.editable?'<button class="btn" data-a="choosePlace" data-id="'+esc(it.id)+'">'+t('选择地点','Choose a place')+'</button>':'')+'</div>')+
+         : '<div class="unplaced"><p>'+t('未定存放处','No storage set')+'</p>'+(it.editable?'<button class="btn" data-a="choosePlace" data-id="'+esc(it.id)+'">'+t('选择存放处','Choose storage')+'</button>':'')+'</div>')+
       '<p class="lbl" style="margin-top:16px">'+t('记录','History')+'</p><ul class="hist">'+hist.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>'+
       (isLead() ? '<button class="btn" data-a="handOver" data-id="'+esc(it.id)+'">'+t('交接','Hand over')+'</button>' : '')+
       (it.notes?'<p class="lbl" style="margin-top:16px">'+t('备注','Notes')+'</p><p class="pnote">'+esc(it.notes)+'</p>':'<div style="height:16px"></div>')+
@@ -985,17 +985,17 @@ const VIEWS = {
     const miss = S.donations.filter(missingPhoto).length;
     if (S.donFilter==='miss' && !miss) S.donFilter = '';
     const list = S.donFilter==='miss' ? S.donations.filter(missingPhoto) : S.donations;
-    let html = topBar(isLead()?t('供养','Donations'):t('我的登记','My records'), {back:false, k: isLead()?'':t('只看到自己登记的','Only what you recorded')})+
+    let html = topBar(isLead()?t('供养记录','Records'):t('我的登记','My records'), {back:false, k: isLead()?'':t('只看到自己登记的','Only what you recorded')})+
       '<div class="pad" style="padding-bottom:4px"><button class="btn" data-a="startDonation">＋ '+t('登记一份供养','Record a donation')+'</button></div>';
     if (miss) html += '<div class="chips"><button class="chip'+(S.donFilter?'':' on')+'" data-a="donFilter" data-v="">'+t('全部','All')+'</button>'+
       '<button class="chip warn'+(S.donFilter==='miss'?' on':'')+'" data-a="donFilter" data-v="miss">'+t('缺照片','No form photo')+' ('+miss+')</button></div>';
-    if (!S.donations.length) return html + '<div class="empty">'+t('还没有供养。收到表格后，从这里开始。','No donations yet. Start here when a form comes in.')+'</div>';
+    if (!S.donations.length) return html + '<div class="empty">'+t('还没有供养记录。收到表格后，从这里开始。','No records yet. Start here when a form comes in.')+'</div>';
     return html + list.map(donRow).join('');
   },
 
   donation: function(){
     const d = donById(S.params.id);
-    if (!d) return '<div class="empty">'+t('找不到这份供养','Donation not found')+'</div>';
+    if (!d) return '<div class="empty">'+t('找不到这份供养记录','Record not found')+'</div>';
     const list = piecesOf(d.id);
     const total = list.reduce(function(s,i){ return s + (Number(i.value)||0); }, 0);
     let h = topBar(donName(d), {k: d.date, right: d.editable ? '<button class="iconbtn" data-a="editDonation" data-id="'+esc(d.id)+'" aria-label="'+t('修改','Edit')+'">'+icon('edit')+'</button>' : ''})+
@@ -1014,9 +1014,9 @@ const VIEWS = {
     if (d.formPhotos && d.formPhotos.length) h += '<p class="lbl">'+t('签好的表格','Signed form')+'</p><div class="tiles">'+d.formPhotos.map(function(id){ return '<div class="tilew">'+photoTag(id, 400, 'tile')+'</div>'; }).join('')+'</div>';
     if (missingPhoto(d) && (d.mine || isLead())) h += '<button class="shoot" data-a="openFinish" data-id="'+esc(d.id)+'">'+icon('camera',22)+' '+t('拍下签好的表格','Photograph the signed form')+'</button>';
     if (list.length && canPrint(d)) h += '<button class="btn2" style="width:100%;margin-bottom:8px" data-a="printForm" data-id="'+esc(d.id)+'">'+icon('print',20)+t('打印表格','Print the form')+'</button>';
-    h += '</div><div class="pad" style="padding-top:0"><p class="sec" style="margin:0">'+t('物品','Pieces')+' · '+list.length+'</p></div>'+
-      (list.length ? list.map(itemRow).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有物品','No pieces yet')+'</div>')+
-      (d.editable ? '<div class="pad"><button class="btn" data-a="addPiece" data-id="'+esc(d.id)+'">＋ '+t('加入物品','Add a piece')+'</button></div>' : '');
+    h += '</div><div class="pad" style="padding-top:0"><p class="sec" style="margin:0">'+t('供养品','Items')+' · '+list.length+'</p></div>'+
+      (list.length ? list.map(itemRow).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有供养品','No items yet')+'</div>')+
+      (d.editable ? '<div class="pad"><button class="btn" data-a="addPiece" data-id="'+esc(d.id)+'">＋ '+t('加入供养品','Add an item')+'</button></div>' : '');
     return h;
   },
 
@@ -1049,9 +1049,9 @@ const VIEWS = {
   },
 
   places: function(){
-    let html = topBar(t('地点','Places'), {back:false})+
-      '<div class="pad"><button class="btn" data-a="newPlace">＋ '+t('新地点','New place')+'</button></div>';
-    if (!S.places.length) return html + '<div class="empty">'+t('还没有地点。先加一个，例如「BW Monastery · Rm 201」。','No places yet. Add one first, e.g. "BW Monastery · Rm 201".')+'</div>';
+    let html = topBar(t('存放处','Storage'), {back:false})+
+      '<div class="pad"><button class="btn" data-a="newPlace">＋ '+t('新存放处','New storage spot')+'</button></div>';
+    if (!S.places.length) return html + '<div class="empty">'+t('还没有存放处。先加一个，例如「BW Monastery · Rm 201」。','No storage spots yet. Add one first, e.g. "BW Monastery · Rm 201".')+'</div>';
     let lastArea = null;
     S.places.forEach(function(p){
       if (p.area !== lastArea) { html += '<div class="group">'+esc(p.area)+'</div>'; lastArea = p.area; }
@@ -1064,13 +1064,13 @@ const VIEWS = {
 
   place: function(){
     const p = placeById(S.params.id);
-    if (!p) return '<div class="empty">'+t('找不到这个地点','Place not found')+'</div>';
+    if (!p) return '<div class="empty">'+t('找不到这个存放处','Storage spot not found')+'</div>';
     const list = itemsIn(p.id);
     return topBar(placeLabel(p), {right:'<button class="iconbtn" data-a="editPlace" data-id="'+esc(p.id)+'" aria-label="'+t('修改','Edit')+'">'+icon('edit')+'</button>'})+
       '<div id="galWrap">'+(S.galPhotos = p.photos, galleryHtml())+'</div>'+
       (p.notes?'<div class="pad" style="padding-bottom:0"><p class="pnote" style="margin:0">'+esc(p.notes)+'</p></div>':'')+
       '<div class="pad"><p class="sec" style="margin:0">'+t('这里有','In this spot')+' · '+pieceCount(list.length)+'</p></div>'+
-      (list.length ? list.map(itemRow).join('') : '<div class="empty" style="padding-top:12px">'+t('这里还没有物品','Nothing stored here yet')+'</div>');
+      (list.length ? list.map(itemRow).join('') : '<div class="empty" style="padding-top:12px">'+t('这里还没有供养品','Nothing stored here yet')+'</div>');
   },
 
   team: function(){
@@ -1116,7 +1116,7 @@ const VIEWS = {
   placeForm: function(){
     const f = S.form, editing = !!f.id;
     const areas = uniq(S.places.map(function(p){return p.area;}));
-    return topBar(editing?t('修改地点','Edit place'):t('新地点','New place'))+
+    return topBar(editing?t('修改存放处','Edit storage spot'):t('新存放处','New storage spot'))+
       '<form class="pad" id="placeFormEl" novalidate>'+
       '<div class="field">'+lbl(t('区域','Area'),'req')+'<input class="in" data-f="area" list="areaList" value="'+esc(f.area)+'" placeholder="BW Monastery">'+
       '<datalist id="areaList">'+areas.map(function(a){return '<option value="'+esc(a)+'">';}).join('')+'</datalist></div>'+
@@ -1125,7 +1125,7 @@ const VIEWS = {
       '<div class="field">'+lbl(t('备注','Notes'),'opt')+'<textarea class="in" data-f="notes" maxlength="1000" placeholder="'+t('钥匙在办公室','Key is in the office')+'">'+esc(f.notes)+'</textarea></div>'+
       '<p class="err-text" id="formErr" hidden></p>'+
       '<button class="btn" id="saveBtn" type="submit">'+t('保存','Save')+'</button>'+
-      (editing ? '<button type="button" class="btn-danger" data-a="removePlace">'+t('移除地点','Remove place')+'</button>' : '')+
+      (editing ? '<button type="button" class="btn-danger" data-a="removePlace">'+t('移除存放处','Remove storage spot')+'</button>' : '')+
       '</form>';
   }
 };
@@ -1150,8 +1150,8 @@ function renderItemList(){
     return [it.ref, it.name, it.notes, codeName('Type',it.type), codeName('Material',it.material), placeLabel(p), it.holder,
             d && d.donor].join(' ').toLowerCase().indexOf(q) >= 0;
   });
-  if (!S.items.length) box.innerHTML = '<div class="empty">'+t('还没有物品。从首页登记一份供养开始。','No pieces yet. Record a donation from Home to start.')+'</div>';
-  else if (!list.length) box.innerHTML = '<div class="empty">'+t('找不到','No matching pieces')+'</div>';
+  if (!S.items.length) box.innerHTML = '<div class="empty">'+t('还没有供养品。从首页登记一份供养开始。','No items yet. Record a donation from Home to start.')+'</div>';
+  else if (!list.length) box.innerHTML = '<div class="empty">'+t('找不到','No matching items')+'</div>';
   else box.innerHTML = list.map(itemRow).join('');
 }
 function photoFieldHtml(){ return '<div id="photoBox"></div>'; }
