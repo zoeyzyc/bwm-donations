@@ -352,6 +352,7 @@ function pinInput(id, ac){
 // The Apps Script that reads and writes the Sheet. The page works from GitHub Pages or from Apps Script itself.
 const EXEC_URL = 'https://script.google.com/macros/s/AKfycbyaYinTO4rGVxNbP2HQH7EgsVOlfBRojLu0WqvC6r1Y3ErECMfToSj5pGW4worDAQi1/exec';
 let API_TIMEOUT_MS = 60000;
+let UPLOAD_TIMEOUT_MS = 180000;   // photos on a weak signal can take a while
 function api(fn){
   const args = Array.prototype.slice.call(arguments,1);
   if (window.google && google.script && google.script.run && !window.__forceFetch) {
@@ -363,7 +364,7 @@ function api(fn){
   // Plain text body = no extra permission check by the browser; no Google sign-in is involved
   // A stuck connection gives up after 60 s (saves can then be retried safely: see reqId)
   const ctl = window.AbortController ? new AbortController() : null;
-  const timer = ctl ? setTimeout(function(){ ctl.abort(); }, API_TIMEOUT_MS) : 0;
+  const timer = ctl ? setTimeout(function(){ ctl.abort(); }, fn === 'uploadPhoto' ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS) : 0;
   return fetch(EXEC_URL, { method:'POST', redirect:'follow', credentials:'omit', signal: ctl ? ctl.signal : undefined,
                            headers:{ 'Content-Type':'text/plain;charset=utf-8' },
                            body: JSON.stringify({ fn: fn, args: args }) })
