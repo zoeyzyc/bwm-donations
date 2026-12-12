@@ -224,6 +224,10 @@
   .mspin{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
   .docs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
   .docs .tilew{width:96px;height:96px;aspect-ratio:auto}
+  .docbtns{display:flex;flex-direction:column;gap:8px;margin-top:8px}.docbtns .docbtn{margin-top:0}
+  .pdfc{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;background:#fff;padding:4px 4px 8px;box-sizing:border-box}
+  .pdfc .ic{background:var(--danger,#b3261e);color:#fff;font-weight:700;font-size:16px;border-radius:6px;padding:2px 8px}
+  .pdfc .fn{font-size:16px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .docbtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;margin-top:8px;border:1.5px dashed var(--in-line);border-radius:12px;background:var(--card);color:var(--green);font-size:16px;cursor:pointer}
   .doclock{display:flex;align-items:center;gap:6px;color:var(--muted);margin:-4px 0 16px}
   .docbig{width:100%;max-height:70vh;object-fit:contain;display:block;border-radius:10px;background:var(--cream)}
@@ -284,6 +288,18 @@
   .formprint th{background:#1f3b57;color:#fff}
   .formprint .blank{display:inline-block;width:100%;min-height:1.4em;border-bottom:1px solid #555}
   .formprint p{margin:6px 0}
+  .formprint .sub2{text-align:center;margin:0 0 8px}
+  .formprint .formno{text-align:right;margin:0 0 4px}
+  .formprint .ln{display:inline-block;border-bottom:1px solid #555;min-width:8em;height:1.2em;vertical-align:bottom}
+  .formprint .bx{display:inline-block;width:.8em;height:.8em;border:1px solid #333;margin:0 3px 0 8px;vertical-align:-1px;text-align:center;line-height:.8em;font-size:.9em}
+  .formprint .off{font-weight:700;color:#7a1f1f}
+  .formprint small{font-size:inherit}
+  .formprint .note2{color:#555}
+  .formprint .gr{background:#f1f1f1}
+  .formprint .items td{height:2.2em}
+  .formprint .ack td{height:1.9em}
+  .blankway{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:2px dashed var(--gold,#b8862b);border-radius:16px;padding:14px 16px;margin:-4px 0 14px;background:var(--card);cursor:pointer;color:inherit;font-size:16px}
+  .blankway b{display:block;font-size:17px}
   @media print{
     .noprint,.tabs,.toast,.modal,.top{display:none !important}
     html,body,#app{background:#fff}
@@ -292,6 +308,11 @@
     #app{max-width:none}
     .formprint th{background:#e8edf2 !important;color:#111 !important}
     .formprint tr{page-break-inside:avoid}
+    .formprint h2{font-size:15pt}.formprint h3{font-size:12pt;margin:10px 0 5px}
+    .formprint .decl{font-size:10pt;line-height:1.3}
+    .formprint .note2,.formprint th small{font-size:9.5pt}
+    .formprint .items td{height:8.4mm}.formprint .ack td{height:7.2mm}
+    @page{size:A4;margin:9mm 12mm}
     .formprint table{width:calc(100% - 4px);margin-left:1px}
     html,body{overflow:visible}
   }
@@ -305,6 +326,7 @@
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
 <input type="file" id="docIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="docFileIn" accept="application/pdf,image/*" hidden>
 <input type="file" id="formCamIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="formGalIn" accept="image/*" multiple hidden>
 
@@ -331,6 +353,7 @@ const ICONS = {
   menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
   print:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   pen:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',
+  file:'<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/>',
   lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'
 };
 function icon(n, size){ return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'+(size?' style="width:'+size+'px;height:'+size+'px"':'')+' aria-hidden="true">'+ICONS[n]+'</svg>'; }
@@ -428,6 +451,8 @@ function errMsg(e){
     NOT_SELF:['不能更改自己的权限。','You can\'t change your own access.'],
     PHOTO_INVALID:['照片读不到，请换一张。','Couldn\'t read that photo. Try another.'],
     PHOTO_TOO_BIG:['照片太大，请换一张。','That photo is too large. Try another.'],
+    DOC_TOO_BIG:['文件太大（最大 5 MB），请换一份或改用拍照。','That file is over 5 MB. Try another, or take a photo instead.'],
+    DOC_NOT_PDF:['只能选 PDF 或图片。','Please choose a PDF or an image.'],
     PHOTO_LIMIT:['最多 5 张照片。','Up to 5 photos.'],
     DATE_REQUIRED:['请填写收到的日期。','Enter the date received.'],
     DONOR_REQUIRED:['请填写供养人姓名。','Enter the donor\'s name.'],
@@ -656,7 +681,7 @@ document.addEventListener('touchend', function(e){
 
 /* ───────── Navigation ───────── */
 const TAB_OF = { home:'home', formWay:'home', donationForm:'home', itemForm:'home', saved:'home', finish:'home',
-                 items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations',
+                 items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations', printBlank:'home',
                  places:'places', place:'places', placeForm:'places', team:'team', stats:'home' };
 const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm'];
 const OPEN_VIEWS = ['loading','login','register','pending','setpin'];
@@ -714,7 +739,7 @@ function signOut(){
 function render(){
   const v = S.view, m = $('#main');
   const tabs = $('#tabs');
-  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm') tabs.hidden = true;
+  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank') tabs.hidden = true;
   else { tabs.hidden = false; tabs.innerHTML = tabsHtml(TAB_OF[v]); }
   m.innerHTML = (VIEWS[v] || VIEWS.home)();
   if (v==='items') renderItemList();
@@ -759,6 +784,14 @@ function ynSeg(key, val){
   return '<div class="seg">'+['Yes','No'].map(function(v){
     return '<button type="button" class="'+(val===v?'on':'')+'" data-a="yn" data-k="'+key+'" data-v="'+v+'">'+(v==='Yes'?t('有','Yes'):t('没有','No'))+'</button>';
   }).join('')+'</div>';
+}
+function stuSeg(val){
+  return '<div class="seg">'+['Yes','No'].map(function(v){
+    return '<button type="button" class="'+(val===v?'on':'')+'" data-a="stu" data-v="'+v+'">'+(v==='Yes'?t('是','Yes'):t('否','No'))+'</button>';
+  }).join('')+'</div>';
+}
+function stuBoxHtml(f){
+  return f.isStudent==='Yes' ? '<div style="margin-top:12px">'+lbl(t('学号','Student ID'),'opt')+'<input class="in" data-f="studentId" value="'+esc(f.studentId||'')+'" maxlength="40" autocapitalize="characters"></div>' : '';
 }
 function lbl(text, kind){ return '<p class="lbl">'+text+(kind==='req'?'<span class="req">'+t('必填','required')+'</span>':kind==='opt'?'<span class="opt">'+t('选填','optional')+'</span>':'')+'</p>'; }
 function statMonths(){
@@ -927,6 +960,7 @@ const VIEWS = {
       '<p style="font-size:18px;margin:0 0 12px">'+t('这份表格怎么做？','How is the form done for this one?')+'</p>'+
       opt('Print','print',t('打印表格','Print the form'),t('先在手机里登记，再打印给供养人核对、签名。只打一次字。','Record it here first, then print it for the donor to check and sign. Typed only once.'))+
       opt('Write','pen',t('手写表格','Handwritten form'),t('供养人先在纸本表格上填写、签名，你只输入领编号需要的几项。','The donor fills in and signs the paper form; you only type what\'s needed for the numbers.'))+
+      '<button class="blankway" data-a="printBlank">'+icon('print',24)+'<span><b>'+t('打印空白表格','Print blank forms')+'</b>'+t('没有纸本表格？印几张空白的，给供养人手写。','No paper forms? Print blank ones for donors to fill in by hand.')+'</span></button>'+
       '<div class="note">'+t('两种方式的编号完全一样。手机会记住你上次的选择。','The ref. nos. are the same either way. This phone remembers your last choice.')+'</div>'+
       '<button class="btn" data-a="wayGo" data-v="'+w+'">'+t('继续','Continue')+'</button></div>';
   },
@@ -940,6 +974,7 @@ const VIEWS = {
     let h = topBar(editing ? t('修改供养','Edit donation') : t('登记一份供养','Record a donation'), {k: editing ? '' : (f.formMode==='Write'?t('手写表格','Handwritten form'):t('打印表格','Printed form'))})+
       '<form class="pad" id="donationFormEl" novalidate>';
     if (!editing) h += '<p class="sub" style="margin-bottom:16px">'+(short?t('照着纸本表格填这几项就好。','Copy just these from the paper form.'):t('这些资料会印在表格上。','These details get printed on the form.'))+'</p>';
+    if (canDonor) h += '<div class="field">'+lbl(t('供养人是学生吗？','Is the donor a student?'))+'<div id="yn-isStudent">'+stuSeg(f.isStudent)+'</div><div id="stuBox">'+stuBoxHtml(f)+'</div></div>';
     if (canDonor || nameOnly) h += '<div class="field">'+lbl(t('供养人','Donor'),'req')+'<input class="in" data-f="donor" value="'+esc(f.donor)+'" maxlength="100" placeholder="Richie Tan"></div>';
     else h += '<div class="lockbox">'+icon('lock',18)+' '+(d0 && d0.anonymous ? t('不具名供养：资料只有管理员看得到。','Anonymous donor: details are visible to admins only.') : t('供养人资料只有负责人看得到。','Donor details are visible to leads only.'))+'</div>';
     h += '<div class="field">'+lbl(t('收到日期','Date received'),'req')+'<input class="in" data-f="date" type="date" value="'+esc(f.date)+'"></div>'+
@@ -1063,8 +1098,8 @@ const VIEWS = {
       ])+
       (isLead() && ((it.receiptPhotos||[]).length || (it.certPhotos||[]).length) ?
         '<p class="lbl">'+t('收据与证书','Receipt & certificate')+' '+icon('lock',16)+'</p><div class="docs" style="margin:0 0 16px">'+
-        (it.receiptPhotos||[]).map(function(id){ return '<button class="tilew" style="padding:0;cursor:pointer" data-a="viewDoc" data-id="'+esc(id)+'">'+photoTag(id, 300, 'tile')+'<span class="cv">'+t('收据','Receipt')+'</span></button>'; }).join('')+
-        (it.certPhotos||[]).map(function(id){ return '<button class="tilew" style="padding:0;cursor:pointer" data-a="viewDoc" data-id="'+esc(id)+'">'+photoTag(id, 300, 'tile')+'<span class="cv">'+t('证书','Certificate')+'</span></button>'; }).join('')+
+        (it.receiptPhotos||[]).map(function(id){ return docTile(it, id, t('收据','Receipt')); }).join('')+
+        (it.certPhotos||[]).map(function(id){ return docTile(it, id, t('证书','Certificate')); }).join('')+
         '</div>' : '')+
       (d ? '<p class="lbl">'+t('供养记录','Record')+'</p><button class="row" style="border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;background:var(--card)" data-a="openDonation" data-id="'+esc(d.id)+'">'+
            '<div class="txt"><p class="name">'+esc(donName(d))+'</p><p class="meta">'+esc(d.date)+' · '+pieceCount(piecesOf(d.id).length)+'</p></div><span class="chev">'+icon('chev',20)+'</span></button>' : '')+
@@ -1101,6 +1136,7 @@ const VIEWS = {
         [t('收到日期','Date received'), esc(d.date)],
         [t('供养人','Donor'), d.nameHidden ? (d.anonymous ? esc(anonLabel()) : hiddenTag()) : esc(d.donor)+(d.anonymous ? '<span class="tag">'+t('不具名','Anonymous')+'</span>' : '')],
         [t('电话','Contact'), d.contactHidden ? hiddenTag() : esc(prettyPhone(d.donorPhone) || '—')],
+        (!d.contactHidden && d.isStudent) ? [t('学生','Student'), t('是','Yes')+(d.studentId ? ' · '+esc(d.studentId) : '')] : null,
         [t('接收人','Received by'), esc(d.receivedBy)+(d.receivedByPhone?' · '+esc(prettyPhone(d.receivedByPhone)):'')],
         d.witness ? [t('见证人','Witness'), esc(d.witness)] : null,
         [t('表格','Form'), esc(wayLabel(d.formMode) || '—')+' · '+(d.formCount ? t(d.formCount+' 张照片', d.formCount+' photo'+(d.formCount>1?'s':'')) : '<span style="color:var(--danger)">'+t('缺照片','No photo')+'</span>')],
@@ -1121,28 +1157,21 @@ const VIEWS = {
     const d = donById(S.params.id);
     if (!d || !canPrint(d)) return '<div class="empty">'+t('找不到','Not found')+'</div>';
     const typed = S.typed[d.id] || {};
-    const donor = d.donor || typed.donor || '', phone = d.donorPhone || typed.donorPhone || '';
-    const list = piecesOf(d.id);
-    const rows = list.map(function(i){
+    const rows = piecesOf(d.id).map(function(i){
       const v = i.value!==undefined ? i.value : (typed.values||{})[i.id];
-      return '<tr><td class="mono">'+esc(i.ref)+'</td><td>'+esc(i.name)+'</td><td>'+esc(v===''||v==null?'':Number(v).toLocaleString('en-SG'))+'</td><td>'+esc(i.receipt)+'</td><td>'+esc(i.certificate)+'</td></tr>';
-    }).join('');
+      return { ref:i.ref, name:i.name, value:(v===''||v==null?'':Number(v).toLocaleString('en-SG')), receipt:i.receipt, cert:i.certificate };
+    });
+    const stu = d.isStudent!==undefined ? d.isStudent : !!typed.isStudent;
     return topBar(t('打印表格','Print the form'), {right:'<button class="btn gold" style="width:auto;padding:10px 16px" data-a="doPrint">'+t('打印','Print')+'</button>'})+
-      '<div class="formprint">'+
-      '<h2>ITEM DONATION AND ACKNOWLEDGEMENT FORM</h2>'+
-      '<h3>A. DONOR\'S PARTICULARS</h3>'+
-      '<p>Name of Donor: <b>'+esc(donor)+(d.anonymous ? ' (不具名 Anonymous)' : '')+'</b> &nbsp; Contact No.: <b>'+esc(prettyPhone(phone))+'</b></p>'+
-      '<p>Date of Donation: <b>'+esc(d.date)+'</b></p>'+
-      '<h3>B. DETAILS OF ITEMS</h3>'+
-      '<table><colgroup><col style="width:28%"><col style="width:34%"><col style="width:14%"><col style="width:12%"><col style="width:12%"></colgroup>'+'<tr><th>Item Ref. No.</th><th>Description of Item</th><th>Value (S$)</th><th>Receipt</th><th>Cert.</th></tr>'+rows+'</table>'+
-      '<h3>C. DONOR\'S DECLARATION</h3>'+
-      '<p>I confirm that I am the lawful owner of the donated item(s) stated above, or have full legal authority from the lawful owner(s) to make this donation. I hereby voluntarily donate the item(s) listed above and agree to transfer ownership of the donated item(s) to BW Sangha, authorising BW Sangha to manage, use, store or otherwise handle the donated item(s) as deemed appropriate. I also consent to BW Sangha collecting, using and keeping my personal data in this form for the purpose of recording, acknowledging and following up on this donation, in accordance with the Personal Data Protection Act 2012.</p>'+
-      '<h3>D. ACKNOWLEDGEMENT</h3>'+
-      '<table><tr><th>DONOR</th><th>WITNESS</th><th>RECEIVED BY (OFFICIAL USE)</th></tr>'+
-      '<tr><td>Signature: <span class="blank"></span></td><td>Signature: <span class="blank"></span></td><td>Name: <b>'+esc(d.receivedBy)+'</b></td></tr>'+
-      '<tr><td>Name: <b>'+esc(donor)+'</b></td><td>Name: <b>'+esc(d.witness)+'</b></td><td>Contact No.: <b>'+esc(prettyPhone(d.receivedByPhone))+'</b></td></tr>'+
-      '<tr><td>Date: <span class="blank"></span></td><td>Date: <span class="blank"></span></td><td>Date Received: <b>'+esc(d.date)+'</b></td></tr></table>'+
-      '</div>';
+      formSheet({ donor:d.donor || typed.donor || '', phone:d.donorPhone || typed.donorPhone || '', anonymous:d.anonymous, date:d.date,
+                  isStudent:stu, studentId:d.studentId || typed.studentId || '', rows:rows,
+                  witness:d.witness, receivedBy:d.receivedBy, receivedByPhone:d.receivedByPhone });
+  },
+
+  printBlank: function(){
+    return topBar(t('空白表格','Blank form'), {right:'<button class="btn gold" style="width:auto;padding:10px 16px" data-a="doPrint">'+t('打印','Print')+'</button>'})+
+      '<p class="sub noprint" style="padding:12px 16px 0;margin:0">'+t('一页 A4，可以印多张。填好后照常用「手写表格」登记。','One A4 page; print as many as you need. Then record it as a "Handwritten form".')+'</p>'+
+      formSheet(null);
   },
 
   places: function(){
@@ -1229,6 +1258,41 @@ const VIEWS = {
 
 function ynText(v){ return v==='Yes' ? t('有','Yes') : v==='No' ? t('没有','No') : '—'; }
 /** 负责人 who can see the donor; or the volunteer who recorded it (prints with what they typed this session). */
+/** The donation form on paper. o = null prints a blank one to fill in by hand. */
+function formSheet(o){
+  const blank = !o; o = o || {};
+  const val = function(x, w){ return blank || !x ? '<span class="ln"'+(w?' style="min-width:'+w+'"':'')+'></span>' : '<b>'+esc(x)+'</b>'; };
+  const bx = function(on){ return '<span class="bx">'+(on?'✓':'')+'</span>'; };
+  const yn = function(v){ return blank ? 'Y / N' : esc(v==='Yes' ? 'Yes' : v==='No' ? 'No' : ''); };
+  const rows = blank ? [1,2,3,4,5,6,7,8].map(function(n){ return {n:n}; }) : (o.rows||[]).map(function(r, i){ r.n = i+1; return r; });
+  return '<div class="formprint">'+
+    (blank ? '<p class="formno">Form No. 表格编号: <span class="ln" style="min-width:6em"></span></p>' : '')+
+    '<h2>ITEM DONATION AND ACKNOWLEDGEMENT FORM</h2><p class="sub2">供金饰百宝 · 供养登记表</p>'+
+    '<h3>A. DONOR\'S PARTICULARS 供养人资料</h3>'+
+    '<p>Student 是否学生:'+bx(!blank && o.isStudent)+'Yes 是'+bx(!blank && !o.isStudent)+'No 否 &nbsp; '+(blank ? 'If yes, ' : '')+'Student ID 学号: '+(blank ? val('', '10em') : (o.isStudent && o.studentId ? '<b>'+esc(o.studentId)+'</b>' : '—'))+'</p>'+
+    '<p>Name of Donor 姓名: '+val(o.donor ? o.donor+(o.anonymous ? ' (不具名 Anonymous)' : '') : '', '12em')+' &nbsp; Contact No. 电话: '+val(prettyPhone(o.phone||''), '8em')+'</p>'+
+    '<p>Date of Donation 日期: '+val(o.date, '8em')+(blank ? ' <span class="note2">(dd/mm/yyyy)</span>'+bx(false)+'不具名 Anonymous' : '')+'</p>'+
+    '<h3>B. DETAILS OF ITEMS 供养品</h3>'+
+    '<table class="items"><colgroup><col style="width:6%"><col style="width:34%"><col style="width:14%"><col style="width:11%"><col style="width:11%"><col style="width:24%"></colgroup>'+
+    '<tr><th>#</th><th>Description of Item 物品</th><th>Value (S$) 估价</th><th>Receipt 收据</th><th>Cert. 证书</th><th>Ref. No. 编号<br><small class="off">For official use only 仅供本寺填写</small></th></tr>'+
+    rows.map(function(r){ return '<tr><td>'+r.n+'</td><td>'+esc(r.name||'')+'</td><td>'+esc(r.value||'')+'</td><td>'+yn(r.receipt)+'</td><td>'+yn(r.cert)+'</td><td class="mono">'+esc(r.ref||'')+'</td></tr>'; }).join('')+
+    '</table>'+
+    (blank ? '<p class="note2">More than 8 items? Use a second sheet with the same Form No. 超过 8 件请用第二张，写上同一表格编号。</p>' : '')+
+    '<h3>C. DONOR\'S DECLARATION 供养人声明</h3>'+
+    '<p class="decl">I confirm that I am the lawful owner of the donated item(s) stated above, or have full legal authority from the lawful owner(s) to make this donation. I hereby voluntarily donate the item(s) listed above and agree to transfer ownership of the donated item(s) to BW Sangha, authorising BW Sangha to manage, use, store or otherwise handle the donated item(s) as deemed appropriate. I also consent to BW Sangha collecting, using and keeping my personal data in this form for the purpose of recording, acknowledging and following up on this donation, in accordance with the Personal Data Protection Act 2012.</p>'+
+    '<h3>D. ACKNOWLEDGEMENT 签收</h3>'+
+    '<table class="ack"><tr><th>DONOR 供养人</th><th>WITNESS 见证人</th><th>RECIPIENT 接收人<br><small class="off">Must sign 必须签名</small></th></tr>'+
+    '<tr><td>Signature 签名:</td><td>Signature 签名:</td><td>Signature 签名:</td></tr>'+
+    '<tr><td>Name 姓名: '+(blank?'':'<b>'+esc(o.donor||'')+'</b>')+'</td><td>Name 姓名: '+(blank?'':'<b>'+esc(o.witness||'')+'</b>')+'</td><td>Name 姓名: '+(blank?'':'<b>'+esc(o.receivedBy||'')+'</b>')+'</td></tr>'+
+    '<tr><td class="gr"></td><td class="gr"></td><td>Contact No. 电话: '+(blank?'':'<b>'+esc(prettyPhone(o.receivedByPhone||''))+'</b>')+'</td></tr>'+
+    '<tr><td>Date 日期:</td><td>Date 日期:</td><td>Date Received 接收日期: '+(blank?'':'<b>'+esc(o.date||'')+'</b>')+'</td></tr></table>'+
+    '</div>';
+}
+function docTile(it, id, label){
+  const pdf = (it.docPdfs||[]).indexOf(id) >= 0;
+  return '<button class="tilew" style="padding:0;cursor:pointer" data-a="viewDoc" data-id="'+esc(id)+'"'+(pdf ? ' data-pdf="1" data-n="'+esc(it.ref+' '+label)+'"' : '')+'>'+
+    (pdf ? pdfCard('') : photoTag(id, 300, 'tile'))+'<span class="cv">'+label+'</span></button>';
+}
 function canPrint(d){ return !!d && ((isLead() && !d.contactHidden) || d.mine); }
 function shootHtml(d, has){
   return '<label class="shoot" for="formCamIn" data-a="shotFor" data-id="'+esc(d.id)+'">'+icon('camera',24)+' '+(has?t('再拍一张','Add another photo'):t('拍照','Take the photo'))+
@@ -1317,16 +1381,17 @@ function openItemForm(id, donationId){
                   value:(it.value==null?'':it.value), receipt:it.receipt, certificate:it.certificate,
                   placeId:(placeById(it.placeId)?it.placeId:NO_PLACE), notes:it.notes, photos:it.photos.map(function(x){return {id:x};}),
                   // receipt / certificate photos: leads see and change them; a collector's same-day edit leaves them alone
-                  docsKnown: isLead(), docs:{ receipt:(it.receiptPhotos||[]).map(function(x){return {id:x};}), certificate:(it.certPhotos||[]).map(function(x){return {id:x};}) } }
+                  docsKnown: isLead(), docs:{ receipt:(it.receiptPhotos||[]).map(function(x){return {id:x, pdf:(it.docPdfs||[]).indexOf(x)>=0};}),
+                                               certificate:(it.certPhotos||[]).map(function(x){return {id:x, pdf:(it.docPdfs||[]).indexOf(x)>=0};}) } }
               : { form:'piece', id:'', donationId:donationId, name:'', typeCode:'', matCode:'', value:'', receipt:'', certificate:'',
                   placeId:NO_PLACE, notes:'', photos:[], docsKnown:true, docs:{receipt:[], certificate:[]} };
 }
 function openDonationForm(id, way){
   const d = id ? donById(id) : null;
   S.recvAll = false;
-  S.form = d ? { form:'donation', id:d.id, donor:d.donor||'', donorPhone:d.donorPhone||'', anonymous:!!d.anonymous, date:d.dateIso, receivedBy:d.receivedBy,
+  S.form = d ? { form:'donation', id:d.id, donor:d.donor||'', donorPhone:d.donorPhone||'', anonymous:!!d.anonymous, isStudent:d.isStudent?'Yes':'No', studentId:d.studentId||'', date:d.dateIso, receivedBy:d.receivedBy,
                  receivedByPhone:d.receivedByPhone, witness:d.witness, notes:d.notes, formMode:d.formMode, photos:(d.formPhotos||[]).map(function(x){return {id:x};}) }
-             : { form:'donation', id:'', donor:'', donorPhone:'', anonymous:false, date:todayIso(), receivedBy:'',
+             : { form:'donation', id:'', donor:'', donorPhone:'', anonymous:false, isStudent:'No', studentId:'', date:todayIso(), receivedBy:'',
                  receivedByPhone:'', witness:'', notes:'', formMode:way || 'Print', more:false, photos:[] };
 }
 function openPlaceForm(id){
@@ -1496,19 +1561,52 @@ function docBoxHtml(k){
   if (!f || !f.docsKnown || f[k] !== 'Yes') return '';
   const list = (f.docs && f.docs[k]) || [];
   return (list.length ? '<div class="docs">'+list.map(function(e, i){
-      return '<div class="tilew">'+(e.data ? '<img src="'+e.data+'" alt="">' : photoTag(e.id, 300, 'tile'))+
+      return '<div class="tilew">'+(e.pdf ? pdfCard(e.name || (k==='receipt' ? t('收据','Receipt') : t('证书','Certificate'))) : e.data ? '<img src="'+e.data+'" alt="">' : photoTag(e.id, 300, 'tile'))+
         (e.st==='up' ? '<span class="st up"><i class="mspin"></i></span>' : e.st==='err' ? '<span class="st err">'+t('未上传','Not sent')+'</span>' : '')+
         (e.st==='ok' ? '<span class="okb">'+icon('check',18)+'</span>' : '')+
         '<button type="button" class="rm" data-a="rmDoc" data-k="'+k+'" data-i="'+i+'" aria-label="'+t('删除照片','Remove photo')+'">×</button></div>';
     }).join('')+'</div>' : '')+
-    (list.length < MAX_DOCS ? '<button type="button" class="docbtn" data-a="pickDoc" data-k="'+k+'">'+icon('camera',20)+
-      (k==='receipt' ? t('拍收据','Photo of receipt') : t('拍证书','Photo of certificate'))+'</button>' : '');
+    (list.length < MAX_DOCS ? '<div class="docbtns"><button type="button" class="docbtn" data-a="pickDoc" data-k="'+k+'">'+icon('camera',20)+t('拍照','Photo')+'</button>'+
+      '<button type="button" class="docbtn" data-a="pickDocFile" data-k="'+k+'">'+icon('file',20)+t('选文件','File')+'</button></div>'+
+      (list.length ? '' : '<p class="sub" style="margin:6px 0 0">'+t('PDF 或图片，每份最大 5 MB','PDF or image, up to 5 MB each')+'</p>') : '');
 }
 function renderDocs(k){ const b = $('#doc-'+k); if (b) b.innerHTML = docBoxHtml(k); }
+function pdfCard(name){ return '<span class="pdfc"><span class="ic">PDF</span><span class="fn">'+esc(name||'')+'</span></span>'; }
+function isPdfFile(file){ return file.type==='application/pdf' || (!file.type && /\.pdf$/i.test(file.name||'')); }
+function readPdf(file){
+  return new Promise(function(resolve, reject){
+    if (file.size > 5*1024*1024) return reject(new Error('DOC_TOO_BIG'));
+    const r = new FileReader();
+    r.onload = function(){ resolve('data:application/pdf;base64,' + String(r.result).split(',')[1]); };
+    r.onerror = function(){ reject(new Error('PHOTO_INVALID')); };
+    r.readAsDataURL(file);
+  });
+}
+/** Opens a receipt / certificate PDF in the phone's own viewer. */
+function openPdf(id, name){
+  toast(t('打开中…','Opening…'));
+  api('getPhoto', S.token, id).then(function(d){
+    const bin = atob(String(d).split(',')[1]), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u], {type:'application/pdf'}));
+    const a = document.createElement('a'); a.href = url; a.download = (name || 'document') + '.pdf'; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  }).catch(function(err){ toast(errMsg(err), true); });
+}
 function onDocPicked(e){
   const file = (e.target.files || [])[0]; e.target.value = '';
   const form = S.form, k = S.docTarget;
   if (!file || !form || !form.docs || !k) return;
+  if (isPdfFile(file)) {
+    readPdf(file).then(function(d){
+      if (form.docs[k].length >= MAX_DOCS) return;
+      const en = {data:d, kind:'doc', pdf:true, name:file.name}; form.docs[k].push(en); startUpload(form, en);
+      if (S.form===form) renderDocs(k);
+    }).catch(function(err){ toast(errMsg(err), true); });
+    return;
+  }
+  if (file.type && !/^image\//.test(file.type)) { toast(errMsg('DOC_NOT_PDF'), true); return; }
   // receipts and certificates keep more detail so the small print stays readable
   compressImage(file, 1800, 0.8).then(function(d){
     const en = {data:d, kind:'doc'}; form.docs[k].push(en); startUpload(form, en);
@@ -1570,13 +1668,14 @@ function submitDonation(){
   if (!String(f.receivedBy).trim()) { showFormErr(errMsg('RECEIVED_BY_REQUIRED')); const ri = $('#recvIn'); if (ri) { ri.classList.add('need'); if (ri.scrollIntoView) ri.scrollIntoView({block:'center'}); } return; }
   if (S.picking) return formProblem(t('照片还在处理，请稍等。','Photos are still being prepared. One moment.'));
   runSave(submitDonation, function(f){
-    return api('saveDonation', S.token, { id:f.id, donor:f.donor, donorPhone:f.donorPhone, anonymous:!!f.anonymous, date:f.date, receivedBy:f.receivedBy,
+    return api('saveDonation', S.token, { id:f.id, donor:f.donor, donorPhone:f.donorPhone, anonymous:!!f.anonymous,
+      isStudent:f.isStudent==='Yes', studentId:f.isStudent==='Yes' ? String(f.studentId||'').trim() : '', date:f.date, receivedBy:f.receivedBy,
       receivedByPhone:f.receivedByPhone, witness:f.witness, notes:f.notes, formMode:f.formMode, formPhotoIds:photoIds(f), reqId:f.reqId });
   }, function(saved, f){
     upsert(S.donations, saved); S.donations.sort(byDonDate); saveCache();
     S.form = null;
     if (f.id) { back(); return; }
-    S.typed[saved.id] = { donor:f.donor, donorPhone:f.donorPhone, values:{} };
+    S.typed[saved.id] = { donor:f.donor, donorPhone:f.donorPhone, isStudent:f.isStudent==='Yes', studentId:f.isStudent==='Yes'?f.studentId:'', values:{} };
     // Back from the first piece goes to the donation, then Home
     openItemForm(null, saved.id);
     S.stack = [{view:'home', params:{}}, {view:'donation', params:{id:saved.id}}];
@@ -1704,6 +1803,13 @@ document.addEventListener('click', function(e){
     case 'editPlace': openPlaceForm(id); go('placeForm', {id:id}); break;
     case 'newPlace': openPlaceForm(); go('placeForm', {}); break;
     case 'newPlaceFromItem': S.itemDraft = S.form; openPlaceForm(); go('placeForm', {fromItem:true}); break;
+    case 'stu': {
+      S.form.isStudent = el.getAttribute('data-v');
+      $('#yn-isStudent').innerHTML = stuSeg(S.form.isStudent); $('#stuBox').innerHTML = stuBoxHtml(S.form);
+      if (S.form.isStudent==='Yes') { const si = $('#stuBox input'); if (si) si.focus(); }
+      break;
+    }
+    case 'printBlank': go('printBlank', {}); break;
     case 'yn': {
       const k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
       S.form[k] = S.form[k]===v ? '' : v;
@@ -1730,8 +1836,10 @@ document.addEventListener('click', function(e){
       showFormErr(''); renderRecvChips(); break;
     }
     case 'pickDoc': S.docTarget = el.getAttribute('data-k'); $('#docIn').click(); break;
+    case 'pickDocFile': S.docTarget = el.getAttribute('data-k'); $('#docFileIn').click(); break;
     case 'rmDoc': { const k = el.getAttribute('data-k'); S.form.docs[k].splice(Number(el.getAttribute('data-i')), 1); renderDocs(k); break; }
-    case 'viewDoc': modalShow(photoTag(el.getAttribute('data-id'), 1600, 'docbig')+
+    case 'viewDoc': if (el.getAttribute('data-pdf')) { openPdf(el.getAttribute('data-id'), el.getAttribute('data-n')); break; }
+      modalShow(photoTag(el.getAttribute('data-id'), 1600, 'docbig')+
         '<button class="btn-out" style="margin-top:12px" data-a="mClose">'+t('关闭','Close')+'</button>'); break;
     case 'recvMore': S.recvAll = true; renderRecvChips(); break;
     case 'anonToggle': S.form.anonymous = !S.form.anonymous; el.classList.toggle('on', S.form.anonymous); el.setAttribute('aria-checked', S.form.anonymous ? 'true' : 'false'); break;
@@ -1773,7 +1881,7 @@ document.addEventListener('input', function(e){
 document.addEventListener('change', function(e){
   const tg = e.target;
   if (tg.id==='camIn' || tg.id==='galIn') return onPhotoPicked(e);
-  if (tg.id==='docIn') return onDocPicked(e);
+  if (tg.id==='docIn' || tg.id==='docFileIn') return onDocPicked(e);
   if (tg.id==='formCamIn' || tg.id==='formGalIn') return onFormShot(e);
   const kind = tg.getAttribute && tg.getAttribute('data-code');
   if (kind && S.form) {
