@@ -298,6 +298,23 @@
   .formprint .gr{background:#f1f1f1}
   .formprint .items td{height:2.2em}
   .formprint .ack td{height:1.9em}
+  .btn-ret{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:2px solid var(--danger);color:var(--danger);background:var(--card);border-radius:14px;padding:13px;font-weight:700;margin-top:12px;cursor:pointer;font-size:17px}
+  .retbadge{display:inline-block;background:var(--danger);color:#fff;border-radius:8px;padding:2px 10px;font-weight:700}
+  .retcard{border:1px solid var(--line);border-left:4px solid var(--danger);background:var(--card);border-radius:12px;padding:12px 14px;margin:12px 0 16px;line-height:1.55}
+  .gray .hero,.gray img{filter:grayscale(1);opacity:.6}
+  .ckrow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 2px;cursor:pointer;color:inherit;font-size:16px}
+  .ckbox{width:26px;height:26px;border:2px solid var(--green);border-radius:7px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#fff}
+  .ckrow.on .ckbox{background:var(--green)}
+  .bseg{display:flex;gap:8px;margin:0 0 12px}.bseg button{flex:1;border:1px solid var(--in-line);background:var(--card);border-radius:12px;padding:12px;font-size:16px;cursor:pointer;color:inherit}
+  .bseg button.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
+  .slipprint{background:#fff;color:#111;font-family:Arial,"Noto Sans CJK SC",sans-serif;padding:16px;border:1px solid var(--line);border-radius:8px}
+  .slipprint h2{text-align:center;margin:0}.slipprint .sub2{text-align:center;margin:0 0 10px}
+  .slipprint table{width:100%;border-collapse:collapse;margin:0 0 10px;table-layout:fixed}
+  .slipprint td,.slipprint th{border:1px solid #888;padding:5px 7px;text-align:left;vertical-align:top}
+  .slipprint th{background:#e8edf2}
+  .slipprint .its td{height:1.9em}.slipprint .its td.mono{white-space:nowrap}.slipprint .sg td{height:3.6em}
+  .slipprint .ln{display:inline-block;border-bottom:1px solid #555;min-width:8em;height:1.2em;vertical-align:bottom}
+  .slipprint .off{font-weight:700;color:#7a1f1f}
   .blankway{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:2px dashed var(--gold,#b8862b);border-radius:16px;padding:14px 16px;margin:-4px 0 14px;background:var(--card);cursor:pointer;color:inherit;font-size:16px}
   .blankway b{display:block;font-size:17px}
   @media print{
@@ -313,6 +330,11 @@
     .formprint .note2,.formprint th small{font-size:9.5pt}
     .formprint .items td{height:8.4mm}.formprint .ack td{height:7.2mm}
     @page{size:A4;margin:9mm 12mm}
+    .slipprint{border:0;border-radius:0;padding:0;font-size:10pt}
+    .slipprint h2{font-size:13pt}.slipprint .sub2{font-size:10pt}
+    .slipprint td,.slipprint th{padding:3px 5px}
+    .slipprint th{background:#e8edf2 !important}
+    .slipprint .its td{height:6.5mm}.slipprint .sg td{height:13mm}
     .formprint table{width:calc(100% - 4px);margin-left:1px}
     html,body{overflow:visible}
   }
@@ -329,6 +351,8 @@
 <input type="file" id="docFileIn" accept="application/pdf,image/*" hidden>
 <input type="file" id="formCamIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="formGalIn" accept="image/*" multiple hidden>
+<input type="file" id="retCamIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="retGalIn" accept="image/*" multiple hidden>
 
 <script>
 /* ───────── Icons ───────── */
@@ -366,6 +390,7 @@ const MAXP = 5;   // photos per piece / place / signed form
 const SAVED_MS = window.__SAVED_MS || 900;
 const NO_PLACE = '';
 const NEW_CODE = '__new__';
+const RET_FILTER = '__ret';
 const NONE_FILTER = '__none__';
 const CODE_KEY = { Type:'typeCode', Material:'matCode' };
 
@@ -451,6 +476,14 @@ function errMsg(e){
     NOT_SELF:['不能更改自己的权限。','You can\'t change your own access.'],
     PHOTO_INVALID:['照片读不到，请换一张。','Couldn\'t read that photo. Try another.'],
     PHOTO_TOO_BIG:['照片太大，请换一张。','That photo is too large. Try another.'],
+    ITEM_RETURNED:['这件供养品已退还，不能再修改。','This item was returned and can\'t be changed.'],
+    RETURN_TO_REQUIRED:['请填写退还给谁。','Please fill in who it goes back to.'],
+    RETURN_REASON_REQUIRED:['请填写退还原因。','Please give the reason for the return.'],
+    RETURN_APPROVER_REQUIRED:['请选择批准的管理员。','Please choose the admin who approved it.'],
+    RETURN_APPROVER_NOT_ADMIN:['批准人必须是管理员。','The approver must be an admin.'],
+    RETURN_NO_ITEMS:['请至少选一件要退还的。','Please choose at least one item to return.'],
+    RETURN_MIXED:['一次只能退还同一份供养记录里的供养品。','One return can only include items from the same record.'],
+    RETURN_NOT_FOUND:['找不到这次退还，请刷新。','This return wasn\'t found. Please refresh.'],
     DOC_TOO_BIG:['文件太大（最大 5 MB），请换一份或改用拍照。','That file is over 5 MB. Try another, or take a photo instead.'],
     DOC_NOT_PDF:['只能选 PDF 或图片。','Please choose a PDF or an image.'],
     PHOTO_LIMIT:['最多 5 张照片。','Up to 5 photos.'],
@@ -477,7 +510,11 @@ function $(sel){ return document.querySelector(sel); }
 function isLead(){ return !!(S.user && (S.user.lead || S.user.donorInfo)); }
 function isAdmin(){ return !!(S.user && S.user.role==='admin'); }
 function placeById(id){ return S.places.filter(function(p){return p.id===id;})[0]; }
-function itemById(id){ return S.items.filter(function(i){return i.id===id;})[0]; }
+function itemById(id){ return S.items.concat(S.retItems||[]).filter(function(i){return i.id===id;})[0]; }
+function retById(id){ return (S.returns||[]).filter(function(r){ return r.id===id; })[0]; }
+function retItemsOf(did){ return (S.retItems||[]).filter(function(i){ return i.donationId===did; }).sort(byRef); }
+function retMissingPhoto(r){ return r && !(r.photos||[]).length; }
+function leadNames(){ return (S.team||[]).filter(function(m){ return (m.role==='admin'||m.role==='poc') && m.status==='active'; }).map(function(m){ return m.name; }); }
 function donById(id){ return S.donations.filter(function(d){return d.id===id;})[0]; }
 function codeObj(kind, code){ return S.codes.filter(function(c){return c.kind===kind && c.code===code;})[0]; }
 function codeName(kind, code){ const c = codeObj(kind, code); return c ? bi(c.name) : code; }
@@ -681,9 +718,9 @@ document.addEventListener('touchend', function(e){
 
 /* ───────── Navigation ───────── */
 const TAB_OF = { home:'home', formWay:'home', donationForm:'home', itemForm:'home', saved:'home', finish:'home',
-                 items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations', printBlank:'home',
+                 items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations', printBlank:'home', returnForm:'items', returnView:'items', printReturn:'items',
                  places:'places', place:'places', placeForm:'places', team:'team', stats:'home' };
-const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm'];
+const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm','returnForm'];
 const OPEN_VIEWS = ['loading','login','register','pending','setpin'];
 function go(view, params, opts){
   opts = opts || {};
@@ -703,11 +740,14 @@ function goHome(){ S.form = null; go('home', {}, {tab:true}); }
 /* ───────── Data ───────── */
 function applyData(d){
   S.user = d.user || S.user;
-  S.items = (d.items||[]).sort(byRef); S.places = (d.places||[]).sort(byPlace);
+  // Returned pieces are kept apart: they don't count anywhere, but their pages and slips stay reachable
+  const all = (d.items||[]).sort(byRef);
+  S.items = all.filter(function(i){ return !i.returned; }); S.retItems = all.filter(function(i){ return i.returned; });
+  S.returns = d.returns || []; S.places = (d.places||[]).sort(byPlace);
   S.donations = (d.donations||[]).sort(byDonDate); S.codes = d.codes || []; S.team = d.team || [];
   S.receivers = d.receivers || S.receivers || [];
 }
-function saveCache(){ LS.set('inv_data', JSON.stringify({user:S.user, items:S.items, places:S.places, donations:S.donations, codes:S.codes, team:S.team, receivers:S.receivers})); }
+function saveCache(){ LS.set('inv_data', JSON.stringify({user:S.user, items:S.items.concat(S.retItems||[]), returns:S.returns||[], places:S.places, donations:S.donations, codes:S.codes, team:S.team, receivers:S.receivers})); }
 function refresh(showToast){
   // From the menu (刷新资料): ask for a fresh read of the Sheet, not the ready copy
   return (showToast ? api('getData', S.token, {fresh:true}) : api('getData', S.token)).then(function(d){
@@ -717,6 +757,7 @@ function refresh(showToast){
       if (S.view==='item' && !itemById(S.params.id)) go('home',{}, {tab:true});
       else if (S.view==='place' && !placeById(S.params.id)) go('home',{}, {tab:true});
       else if (['donation','printForm','finish'].indexOf(S.view)>=0 && !donById(S.params.id)) go('home',{}, {tab:true});
+      else if (['returnView','printReturn'].indexOf(S.view)>=0 && !retById(S.params.id)) go('home',{}, {tab:true});
       else if (!isLead() && ['items','places','team','place','handForm','stats'].indexOf(S.view)>=0) go('home',{}, {tab:true});
       else render();
     }
@@ -731,7 +772,7 @@ function refresh(showToast){
 function signOut(){
   if (S.token) api('logout', S.token).catch(function(){});
   LS.del('inv_token'); LS.del('inv_phone'); LS.del('inv_data');
-  S.token=null; S.phone=null; S.user=null; S.items=[]; S.places=[]; S.donations=[]; S.codes=[]; S.team=[]; S.stack=[]; S.typed={};
+  S.token=null; S.phone=null; S.user=null; S.items=[]; S.retItems=[]; S.returns=[]; S.places=[]; S.donations=[]; S.codes=[]; S.team=[]; S.stack=[]; S.typed={};
   S.view='login'; render();
 }
 
@@ -739,7 +780,7 @@ function signOut(){
 function render(){
   const v = S.view, m = $('#main');
   const tabs = $('#tabs');
-  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank') tabs.hidden = true;
+  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank' || v==='printReturn') tabs.hidden = true;
   else { tabs.hidden = false; tabs.innerHTML = tabsHtml(TAB_OF[v]); }
   m.innerHTML = (VIEWS[v] || VIEWS.home)();
   if (v==='items') renderItemList();
@@ -826,7 +867,7 @@ function donRow(d){
 function itemRow(it){
   const p = placeById(it.placeId);
   return '<button class="row" data-a="openItem" data-id="'+esc(it.id)+'">'+photoTag(it.photos[0],200,'thumb')+
-    '<div class="txt"><p class="name mono">'+esc(it.ref)+'</p><p class="meta">'+esc(it.name)+'</p>'+
+    '<div class="txt"><p class="name mono">'+esc(it.ref)+(it.returned ? '<span class="tag red">'+t('已退还','Returned')+'</span>' : '')+'</p><p class="meta">'+esc(it.name)+'</p>'+
     '<p class="meta'+(p?'':' warn')+'">'+esc(placeLabel(p))+(it.holder?' · '+esc(it.holder):'')+'</p></div></button>';
 }
 function niceDate(){
@@ -923,6 +964,8 @@ const VIEWS = {
     const todo = [];
     if (miss.length) todo.push('<button class="card" data-a="fixPhotos">'+icon('camera',20)+' '+t(miss.length+' 份表格还没拍照', miss.length+' form'+(miss.length>1?'s':'')+' not photographed')+
       '<span class="s">'+Object.keys(byWho).map(function(w){ return esc(w)+' '+byWho[w]; }).join(' · ')+'</span></button>');
+    const retMiss = (S.returns||[]).filter(retMissingPhoto);
+    if (retMiss.length) todo.push('<button class="card" data-a="openReturn" data-id="'+esc(retMiss[0].id)+'">'+icon('camera',20)+' '+t(retMiss.length+' 份退还单还没拍照', retMiss.length+' return slip'+(retMiss.length>1?'s':'')+' not photographed')+'</button>');
     if (pend.length) todo.push('<button class="card" data-a="tab" data-t="team">'+icon('team',20)+' '+t(pend.length+' 位新义工等批准', pend.length+' new volunteer'+(pend.length>1?'s':'')+' to approve')+'</button>');
     newCodes.forEach(function(c){
       todo.push('<button class="card" data-a="checkCodes">✦ '+(c.kind==='Type'?t('新类型','New type'):t('新材质','New material'))+'「'+esc(bi(c.name))+' '+esc(c.code)+'」'+
@@ -947,7 +990,7 @@ const VIEWS = {
     }));
     h += '<div class="sec">'+t('类型','Type')+'</div>'+bars(countBy('type','Type'));
     h += '<div class="sec">'+t('材质','Material')+'</div>'+bars(countBy('material','Material'));
-    h += '<p class="sub">'+t('数的是供养品件数；移除了的不算。','Counts are items; removed items aren\'t counted.')+'</p></div>';
+    h += '<p class="sub">'+t('数的是供养品件数；移除或退还了的不算。','Counts are items; removed or returned items aren\'t counted.')+'</p></div>';
     return h;
   },
 
@@ -1064,13 +1107,14 @@ const VIEWS = {
   items: function(){
     const used = uniq(S.items.map(function(i){return i.type;}));
     const nNone = S.items.filter(function(i){ return !placeById(i.placeId); }).length;
-    if (S.typeFilter===NONE_FILTER ? !nNone : (S.typeFilter && used.indexOf(S.typeFilter)<0)) S.typeFilter='';
+    if (S.typeFilter===NONE_FILTER ? !nNone : S.typeFilter===RET_FILTER ? !(S.retItems||[]).length : (S.typeFilter && used.indexOf(S.typeFilter)<0)) S.typeFilter='';
     return topBar(t('供养品','Items'), {back:false, k: pieceCount(S.items.length)})+
       '<div class="pad" style="padding-bottom:0"><label class="search">'+icon('search',20)+
       '<input id="searchIn" type="search" placeholder="'+t('搜索编号、品名或供养人','Search ref. no., item or donor')+'" value="'+esc(S.search)+'" autocomplete="off"></label></div>'+
       '<div class="chips"><button class="chip'+(S.typeFilter?'':' on')+'" data-a="typeFilter" data-v="">'+t('全部','All')+'</button>'+
       (nNone ? '<button class="chip warn'+(S.typeFilter===NONE_FILTER?' on':'')+'" data-a="typeFilter" data-v="'+NONE_FILTER+'">'+t('未定存放处','No storage')+' ('+nNone+')</button>' : '')+
       used.map(function(c){ return '<button class="chip'+(S.typeFilter===c?' on':'')+'" data-a="typeFilter" data-v="'+esc(c)+'">'+esc(codeName('Type', c))+'</button>'; }).join('')+
+      ((S.retItems||[]).length ? '<button class="chip warn'+(S.typeFilter===RET_FILTER?' on':'')+'" data-a="typeFilter" data-v="'+RET_FILTER+'">'+t('已退还','Returned')+' ('+S.retItems.length+')</button>' : '')+
       '</div><div id="itemList"></div>';
   },
 
@@ -1085,10 +1129,17 @@ const VIEWS = {
       const hp = placeById(hh.placeId);
       hist.push(esc(hh.date)+' · '+t('交给','Handed to')+' <b>'+esc(hh.to)+'</b>'+(hh.phone?' · '+esc(prettyPhone(hh.phone)):'')+(hp?' · '+esc(placeLabel(hp)):'')+(hh.notes?'<br><span class="sub">'+esc(hh.notes)+'</span>':''));
     });
-    return topBar(it.ref, {mono:true, right: it.editable ? '<button class="iconbtn" data-a="editItem" data-id="'+esc(it.id)+'" aria-label="'+t('修改','Edit')+'">'+icon('edit')+'</button>' : ''})+
-      '<div id="galWrap">'+(S.galPhotos = it.photos, galleryHtml())+'</div>'+
+    const ret = it.returned ? retById(it.returnId) : null;
+    if (ret) hist.push(esc(ret.date)+' · <b>'+t('退还给','Returned to')+' '+esc(ret.to)+'</b>');
+    return topBar(it.ref, {mono:true, right: it.editable && !it.returned ? '<button class="iconbtn" data-a="editItem" data-id="'+esc(it.id)+'" aria-label="'+t('修改','Edit')+'">'+icon('edit')+'</button>' : ''})+
+      '<div id="galWrap"'+(it.returned?' class="gray"':'')+'>'+(S.galPhotos = it.photos, galleryHtml())+'</div>'+
       '<div class="pad">'+
+      (it.returned ? '<p style="margin:0 0 8px"><span class="retbadge">'+t('已退还','Returned')+'</span></p>' : '')+
       '<p class="h2">'+esc(it.name)+'</p>'+
+      (ret ? '<div class="retcard"><b>'+esc(ret.date)+' · '+t('退还给','Returned to')+' '+esc(ret.to)+'</b><br>'+
+             t('原因：','Reason: ')+esc(ret.reason)+'<br>'+t('批准：','Approved by: ')+esc(ret.approvedBy)+(ret.witness?' · '+t('见证：','Witness: ')+esc(ret.witness):'')+'<br>'+
+             ((ret.photos||[]).length ? '📄 '+t('退还单照片 ✓','Slip photo ✓') : '<span style="color:var(--danger)">'+t('退还单还没拍照','Slip not photographed yet')+'</span>')+
+             '<br><button class="link" data-a="openReturn" data-id="'+esc(ret.id)+'">'+t('查看退还单','Open the return')+' ›</button></div>' : '')+
       facts([
         [t('类型','Type'), esc(codeName('Type', it.type))+' · '+esc(it.type)],
         [t('材质','Material'), esc(codeName('Material', it.material))+' · '+esc(it.material)],
@@ -1108,7 +1159,8 @@ const VIEWS = {
            '<div class="cap"><span>'+esc(placeLabel(p))+'</span>'+(isLead()?icon('chev',20):'')+'</div></button>'
          : '<div class="unplaced"><p>'+t('未定存放处','No storage set')+'</p>'+(it.editable?'<button class="btn" data-a="choosePlace" data-id="'+esc(it.id)+'">'+t('选择存放处','Choose storage')+'</button>':'')+'</div>')+
       '<p class="lbl" style="margin-top:16px">'+t('记录','History')+'</p><ul class="hist">'+hist.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>'+
-      (isLead() ? '<button class="btn" data-a="handOver" data-id="'+esc(it.id)+'">'+t('交接','Hand over')+'</button>' : '')+
+      (isLead() && !it.returned ? '<button class="btn" data-a="handOver" data-id="'+esc(it.id)+'">'+t('交接','Hand over')+'</button>'+
+        '<button class="btn-ret" data-a="startReturn" data-id="'+esc(it.id)+'">↩︎ '+t('退还给供养人','Return to donor')+'</button>' : '')+
       (it.notes?'<p class="lbl" style="margin-top:16px">'+t('备注','Notes')+'</p><p class="pnote">'+esc(it.notes)+'</p>':'<div style="height:16px"></div>')+
       '<p class="sub">'+t('更新','Updated by')+' '+esc(it.updatedBy)+(it.updatedAt?' · '+esc(it.updatedAt):'')+'</p></div>';
   },
@@ -1149,7 +1201,11 @@ const VIEWS = {
     if (list.length && canPrint(d)) h += '<button class="btn2" style="width:100%;margin-bottom:8px" data-a="printForm" data-id="'+esc(d.id)+'">'+icon('print',20)+t('打印表格','Print the form')+'</button>';
     h += '</div><div class="pad" style="padding-top:0"><p class="sec" style="margin:0">'+t('供养品','Items')+' · '+list.length+'</p></div>'+
       (list.length ? list.map(itemRow).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有供养品','No items yet')+'</div>')+
-      (d.editable ? '<div class="pad"><button class="btn" data-a="addPiece" data-id="'+esc(d.id)+'">＋ '+t('加入供养品','Add an item')+'</button></div>' : '');
+      (d.editable ? '<div class="pad"><button class="btn" data-a="addPiece" data-id="'+esc(d.id)+'">＋ '+t('加入供养品','Add an item')+'</button>'+
+        (isLead() && list.length ? '<button class="btn-ret" data-a="startReturnAll" data-id="'+esc(d.id)+'">↩︎ '+t('全部退还','Return all')+'</button>' : '')+'</div>'
+       : (isLead() && list.length ? '<div class="pad"><button class="btn-ret" data-a="startReturnAll" data-id="'+esc(d.id)+'">↩︎ '+t('全部退还','Return all')+'</button></div>' : ''));
+    const rl = retItemsOf(d.id);
+    if (rl.length) h += '<div class="pad" style="padding-bottom:0"><p class="sec" style="margin:0">'+t('已退还','Returned')+' · '+rl.length+'</p></div>'+rl.map(itemRow).join('');
     return h;
   },
 
@@ -1169,9 +1225,57 @@ const VIEWS = {
   },
 
   printBlank: function(){
+    const slip = S.params.kind === 'return';
     return topBar(t('空白表格','Blank form'), {right:'<button class="btn gold" style="width:auto;padding:10px 16px" data-a="doPrint">'+t('打印','Print')+'</button>'})+
-      '<p class="sub noprint" style="padding:12px 16px 0;margin:0">'+t('一页 A4，可以印多张。填好后照常用「手写表格」登记。','One A4 page; print as many as you need. Then record it as a "Handwritten form".')+'</p>'+
-      formSheet(null);
+      '<div class="pad noprint" style="padding-bottom:0"><div class="bseg"><button class="'+(slip?'':'on')+'" data-a="blankKind" data-v="">'+t('供养登记表 · A4','Donation form · A4')+'</button>'+
+      '<button class="'+(slip?'on':'')+'" data-a="blankKind" data-v="return">'+t('退还单 · A5','Return slip · A5')+'</button></div>'+
+      '<p class="sub" style="margin:0">'+(slip ? t('一页 A5。退还时供养人签收，再拍照存档。','One A5 page. The donor signs it on return; then photograph it.')
+                                            : t('一页 A4，可以印多张。填好后照常用「手写表格」登记。','One A4 page; print as many as you need. Then record it as a "Handwritten form".'))+'</p></div>'+
+      (slip ? returnSheet(null) : formSheet(null));
+  },
+
+  returnForm: function(){
+    const f = S.form, d = donById(f.did), list = piecesOf(f.did), names = leadNames();
+    return topBar(t('退还给供养人','Return to donor'), {k: d ? donName(d) : ''})+
+      '<form class="pad" id="returnFormEl" novalidate>'+
+      '<div class="field">'+lbl(t('退还哪几件','Which items'),'req')+list.map(function(i){
+        const on = !!f.pick[i.id];
+        return '<button type="button" class="ckrow'+(on?' on':'')+'" data-a="retPick" data-id="'+esc(i.id)+'"><span class="ckbox">'+(on?'✓':'')+'</span><span><span class="mono">'+esc(i.ref)+'</span> '+esc(i.name)+'</span></button>';
+      }).join('')+'</div>'+
+      '<div class="field">'+lbl(t('退还给','Returned to'),'req')+'<input class="in" data-f="to" value="'+esc(f.to)+'" maxlength="100"></div>'+
+      '<div class="field">'+lbl(t('电话','Contact no.'),'opt')+'<input class="in" data-f="toPhone" type="tel" inputmode="tel" value="'+esc(f.toPhone)+'"></div>'+
+      '<div class="field">'+lbl(t('原因','Reason'),'req')+'<input class="in" data-f="reason" value="'+esc(f.reason)+'" maxlength="500"></div>'+
+      '<div class="field">'+lbl(t('批准的管理员','Approved by (admin)'),'req')+'<div class="rchips" id="apprChips">'+apprChips(f, names)+'</div></div>'+
+      '<div class="field">'+lbl(t('见证人','Witness'),'opt')+'<input class="in" data-f="witness" value="'+esc(f.witness)+'" maxlength="100"></div>'+
+      '<div class="field">'+lbl(t('日期','Date'),'')+'<input class="in" data-f="date" type="date" value="'+esc(f.date)+'"></div>'+
+      '<p class="err-text" id="formErr" hidden></p>'+
+      '<button class="btn" id="saveBtn" type="submit">'+t('下一步：打印退还单','Next: print the return slip')+'</button></form>';
+  },
+
+  returnView: function(){
+    const r = retById(S.params.id); if (!r) return '<div class="empty">'+t('找不到','Not found')+'</div>';
+    const its = r.itemIds.map(itemById).filter(Boolean), has = (r.photos||[]).length > 0;
+    let h = topBar(t('退还给','Returned to')+' '+r.to, {k: r.date})+'<div class="pad">'+
+      '<div class="flat" style="margin-bottom:12px">'+its.map(function(i){ return '<div class="row" style="cursor:default"><div class="txt"><p class="name">'+esc(i.name)+'</p><p class="meta mono">'+esc(i.ref)+'</p></div></div>'; }).join('')+'</div>'+
+      facts([[t('退还给','Returned to'), esc(r.to)+(r.toPhone?' · '+esc(prettyPhone(r.toPhone)):'')], [t('原因','Reason'), esc(r.reason)],
+             [t('批准','Approved by'), esc(r.approvedBy)], r.witness ? [t('见证人','Witness'), esc(r.witness)] : null, [t('登记','Recorded by'), esc(r.createdBy)]])+
+      '<button class="btn" style="margin:4px 0 12px" data-a="printReturn" data-id="'+esc(r.id)+'">'+icon('print',20)+' '+t('打印退还单','Print the return slip')+'</button>';
+    if (has) h += '<div class="done-line">'+icon('check',22)+' '+t('退还单照片已存（'+r.photos.length+' 张）','Slip photo saved ('+r.photos.length+')')+'</div>'+
+      '<div class="tiles">'+r.photos.map(function(id){ return '<div class="tilew">'+photoTag(id, 400, 'tile')+'</div>'; }).join('')+'</div>';
+    else h += '<div class="note">'+t('供养人签收后，把物品放在签好的退还单上，拍一张照片存档。','After the donor signs, lay the items on the signed slip and take one photo.')+'</div>';
+    if ((r.photos||[]).length < MAXP) h += '<label class="shoot" for="retCamIn" data-a="shotFor" data-id="'+esc(r.id)+'">'+icon('camera',24)+' '+(has?t('再拍一张','Add another photo'):t('拍照','Take the photo'))+
+      '<small>'+(has?t('最多 5 张','Up to 5'):t('签名和物品都在照片里','The signature and the items in one photo'))+'</small></label>'+
+      '<p style="text-align:center;margin:0 0 8px"><label class="link" for="retGalIn" data-a="shotFor" data-id="'+esc(r.id)+'">'+t('从相册选','Choose from photos')+'</label></p>';
+    h += has ? '<button class="btn" style="margin-top:4px" data-a="home">'+t('完成，回首页','Done, back to Home')+'</button>'
+             : '<p style="text-align:center;margin-top:16px"><button class="link" data-a="home">'+t('稍后再拍','Photograph it later')+' ›</button></p>';
+    h += '<button class="btn-danger" data-a="cancelReturn" data-id="'+esc(r.id)+'">'+t('撤销退还（弄错了）','Undo this return (a mistake)')+'</button>';
+    return h + '</div>';
+  },
+
+  printReturn: function(){
+    const r = retById(S.params.id); if (!r) return '<div class="empty">'+t('找不到','Not found')+'</div>';
+    return topBar(t('退还单','Return slip'), {right:'<button class="btn gold" style="width:auto;padding:10px 16px" data-a="doPrint">'+t('打印','Print')+'</button>'})+
+      '<p class="sub noprint" style="padding:12px 16px 0;margin:0">'+t('一页 A5。','One A5 page.')+'</p>'+returnSheet(r);
   },
 
   places: function(){
@@ -1293,6 +1397,89 @@ function docTile(it, id, label){
   return '<button class="tilew" style="padding:0;cursor:pointer" data-a="viewDoc" data-id="'+esc(id)+'"'+(pdf ? ' data-pdf="1" data-n="'+esc(it.ref+' '+label)+'"' : '')+'>'+
     (pdf ? pdfCard('') : photoTag(id, 300, 'tile'))+'<span class="cv">'+label+'</span></button>';
 }
+/** The return slip (A5). r = null prints a blank one. */
+function returnSheet(r){
+  const blank = !r; r = r || {};
+  const its = blank ? [1,2,3,4,5].map(function(){ return {}; }) : r.itemIds.map(itemById).filter(Boolean);
+  const d = blank ? null : donById(r.donationId);
+  const v = function(x, w){ return blank || !x ? '<span class="ln"'+(w?' style="min-width:'+w+'"':'')+'></span>' : '<b>'+esc(x)+'</b>'; };
+  return '<div class="slipprint">'+
+    '<h2>ITEM RETURN ACKNOWLEDGEMENT</h2><p class="sub2">供养品退还单</p>'+
+    '<table class="its"><colgroup><col style="width:46%"><col style="width:54%"></colgroup><tr><th>Ref. No. 编号</th><th>Item 物品</th></tr>'+
+    its.map(function(i){ return '<tr><td class="mono">'+esc(i.ref||'')+'</td><td>'+esc(i.name||'')+'</td></tr>'; }).join('')+'</table>'+
+    '<table><colgroup><col style="width:38%"><col style="width:62%"></colgroup>'+
+    '<tr><td>Returned to 退还给</td><td>'+v(r.to)+(r.toPhone?' · '+esc(prettyPhone(r.toPhone)):'')+'</td></tr>'+
+    '<tr><td>Reason 原因</td><td>'+v(r.reason)+'</td></tr>'+
+    '<tr><td>Date 日期</td><td>'+v(r.date)+'</td></tr>'+
+    '<tr><td>Original record 原供养记录</td><td>'+(d ? esc(donName(d))+' · '+esc(d.date) : v(''))+'</td></tr></table>'+
+    '<p>I confirm that I have received the item(s) above back. 本人确认已取回以上物品。</p>'+
+    '<table class="sg"><tr><th>RECEIVED BY 签收</th><th>APPROVED BY 批准</th></tr>'+
+    '<tr><td>Signature 签名:</td><td>Signature 签名:</td></tr>'+
+    '<tr><td>Name 姓名: '+(blank?'':'<b>'+esc(r.to)+'</b>')+'</td><td>Name 姓名: '+(blank?'':'<b>'+esc(r.approvedBy)+'</b>')+'</td></tr></table>'+
+    '<p>Witness 见证人: '+(blank || !r.witness ? '<span class="ln" style="min-width:12em"></span>' : '<b>'+esc(r.witness)+'</b>')+'</p>'+
+    '</div>';
+}
+function apprChips(f, names){
+  return names.map(function(n){
+    return '<button type="button" class="rchip'+(f.approvedBy===n?' on':'')+'" data-a="pickAppr" data-v="'+esc(n)+'">'+esc(n)+'</button>';
+  }).join('');
+}
+function openReturnForm(did, ids){
+  const d = donById(did);
+  const pick = {}; ids.forEach(function(x){ pick[x] = true; });
+  S.form = { form:'return', did:did, pick:pick, photos:[], to: d && !d.nameHidden ? (d.donor||'') : '', toPhone: d && !d.contactHidden ? (d.donorPhone||'') : '',
+             reason:'', approvedBy:'', witness:'', date: todayIso() };
+}
+function submitReturn(){
+  const f = S.form;
+  const ids = piecesOf(f.did).filter(function(i){ return f.pick[i.id]; }).map(function(i){ return i.id; });
+  if (!ids.length) return formProblem(errMsg('RETURN_NO_ITEMS'));
+  if (!String(f.to).trim()) return formProblem(errMsg('RETURN_TO_REQUIRED'));
+  if (!String(f.reason).trim()) return formProblem(errMsg('RETURN_REASON_REQUIRED'));
+  if (!f.approvedBy) return formProblem(errMsg('RETURN_APPROVER_REQUIRED'));
+  runSave(submitReturn, function(f){
+    return api('returnItems', S.token, { itemIds:ids, returnedTo:f.to, returnedToPhone:f.toPhone, reason:f.reason, approvedBy:f.approvedBy,
+                                         witness:f.witness, date:f.date, reqId:f.reqId });
+  }, function(ret){
+    S.items.forEach(function(i){ if (ret.itemIds.indexOf(i.id) >= 0) { i.returned = true; i.returnId = ret.id; } });
+    S.retItems = (S.retItems||[]).concat(S.items.filter(function(i){ return i.returned; })).sort(byRef);
+    S.items = S.items.filter(function(i){ return !i.returned; });
+    upsert(S.returns = S.returns || [], ret); saveCache(); S.form = null;
+    go('returnView', {id:ret.id}, {replace:true}); go('printReturn', {id:ret.id});
+  }, function(ret){ return t('已退还 ','Returned · ')+ret.itemIds.length+t(' 件',' item'+(ret.itemIds.length>1?'s':'')); });
+}
+/** Photo of the signed return slip: shrink, upload privately, then attach to the return. */
+function onRetShot(e){
+  const files = Array.prototype.slice.call(e.target.files || []);
+  e.target.value = '';
+  const r = retById(S.params.id);
+  if (!files.length || !r) return;
+  const take = files.slice(0, Math.max(0, MAXP - (r.photos||[]).length));
+  if (!take.length) { toast(t('最多 5 张照片。','Up to 5 photos.'), true); return; }
+  S.retShot = { rid: r.id, photos: [] };
+  modalSaving(t('准备照片…','Preparing photos…'));
+  take.reduce(function(p, f){
+    return p.then(function(){ return compressImage(f, 1800, 0.8).then(function(x){ S.retShot.photos.push({data:x, kind:'ret'}); }); });
+  }, Promise.resolve()).then(sendRetShot).catch(function(err){ modalFailed(err, sendRetShot, true); });
+}
+function sendRetShot(){
+  const job = S.retShot; if (!job) return;
+  uploadPending({ photos: job.photos, form: 'return' }).then(function(){
+    modalSaving(t('保存中…','Saving…'));
+    return api('addReturnPhoto', S.token, job.rid, job.photos.map(function(p){ return p.id; }));
+  }).then(function(saved){
+    upsert(S.returns, saved); saveCache(); S.retShot = null;
+    modalShow('<div class="micon ok">'+icon('check',32)+'</div><p class="t">'+t('退还单照片已存','Slip photo saved')+'</p>');
+    setTimeout(function(){ modalClose(); render(); }, SAVED_MS);
+  }).catch(function(err){ modalFailed(err, sendRetShot, true); });
+}
+/** The return slip prints on A5; everything else on A4. */
+function setPageSize(){
+  let st = document.getElementById('pageSize');
+  if (!st) { st = document.createElement('style'); st.id = 'pageSize'; document.head.appendChild(st); }
+  const a5 = S.view==='printReturn' || (S.view==='printBlank' && S.params.kind==='return');
+  st.textContent = '@media print{@page{size:' + (a5 ? 'A5;margin:8mm' : 'A4;margin:9mm 12mm') + '}}';
+}
 function canPrint(d){ return !!d && ((isLead() && !d.contactHidden) || d.mine); }
 function shootHtml(d, has){
   return '<label class="shoot" for="formCamIn" data-a="shotFor" data-id="'+esc(d.id)+'">'+icon('camera',24)+' '+(has?t('再拍一张','Add another photo'):t('拍照','Take the photo'))+
@@ -1302,9 +1489,10 @@ function shootHtml(d, has){
 function renderItemList(){
   const box = $('#itemList'); if (!box) return;
   const q = S.search.trim().toLowerCase();
-  const list = S.items.filter(function(it){
+  const list = (S.typeFilter===RET_FILTER ? (S.retItems||[]) : S.items).filter(function(it){
     const p = placeById(it.placeId);
-    if (S.typeFilter===NONE_FILTER) { if (p) return false; }
+    if (S.typeFilter===RET_FILTER) { /* all returned */ }
+    else if (S.typeFilter===NONE_FILTER) { if (p) return false; }
     else if (S.typeFilter && it.type!==S.typeFilter) return false;
     if (!q) return true;
     const d = donById(it.donationId);
@@ -1792,7 +1980,7 @@ document.addEventListener('click', function(e){
     case 'nextPiece': openItemForm(null, id); go('itemForm', {}, {replace:true}); break;
     case 'finish': go('finish', {id:id}, {replace:true}); break;
     case 'printForm': go('printForm', {id:id}); break;
-    case 'doPrint': try { window.print(); } catch (err) { toast(t('这台设备不能打印。','This device can\'t print.'), true); } break;
+    case 'doPrint': try { setPageSize(); window.print(); } catch (err) { toast(t('这台设备不能打印。','This device can\'t print.'), true); } break;
     case 'editItem': openItemForm(id); go('itemForm', {id:id}); break;
     case 'handOver': S.form = { form:'hand', id:id, toName:'', toPhone:'', date:todayIso(), placeId:'', notes:'' }; go('handForm', {id:id}); break;
     case 'choosePlace': {
@@ -1810,6 +1998,22 @@ document.addEventListener('click', function(e){
       break;
     }
     case 'printBlank': go('printBlank', {}); break;
+    case 'blankKind': S.params.kind = el.getAttribute('data-v'); render(); break;
+    case 'startReturn': { const it = itemById(id); if (it) { openReturnForm(it.donationId, [it.id]); go('returnForm', {}); } break; }
+    case 'startReturnAll': openReturnForm(id, piecesOf(id).map(function(i){ return i.id; })); go('returnForm', {}); break;
+    case 'retPick': S.form.pick[id] = !S.form.pick[id]; el.classList.toggle('on', !!S.form.pick[id]); el.querySelector('.ckbox').textContent = S.form.pick[id] ? '✓' : ''; break;
+    case 'pickAppr': S.form.approvedBy = el.getAttribute('data-v'); $('#apprChips').innerHTML = apprChips(S.form, leadNames()); break;
+    case 'openReturn': if (retById(id)) go('returnView', {id:id}); break;
+    case 'printReturn': go('printReturn', {id:id}); break;
+    case 'cancelReturn': {
+      armOrRun(el, t('再点一次确认撤销','Tap again to undo'), function(){
+        el.disabled = true;
+        api('cancelReturn', S.token, id).then(function(){ return refresh(); }).then(function(){
+          toast(t('已撤销退还','Return undone')); go('home', {}, {tab:true});
+        }).catch(function(err){ el.disabled = false; toast(errMsg(err), true); });
+      });
+      break;
+    }
     case 'yn': {
       const k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
       S.form[k] = S.form[k]===v ? '' : v;
@@ -1883,6 +2087,7 @@ document.addEventListener('change', function(e){
   if (tg.id==='camIn' || tg.id==='galIn') return onPhotoPicked(e);
   if (tg.id==='docIn' || tg.id==='docFileIn') return onDocPicked(e);
   if (tg.id==='formCamIn' || tg.id==='formGalIn') return onFormShot(e);
+  if (tg.id==='retCamIn' || tg.id==='retGalIn') return onRetShot(e);
   const kind = tg.getAttribute && tg.getAttribute('data-code');
   if (kind && S.form) {
     const k = CODE_KEY[kind];
@@ -1902,6 +2107,7 @@ document.addEventListener('submit', function(e){
   if (id==='placeFormEl') return submitPlace();
   if (id==='donationFormEl') return submitDonation();
   if (id==='handFormEl') return submitHand();
+  if (id==='returnFormEl') return submitReturn();
 });
 function pinOk(a, b){
   if (!/^\d{6}$/.test(a)) return 'PIN_FORMAT';
