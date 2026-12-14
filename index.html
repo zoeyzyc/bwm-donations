@@ -67,6 +67,20 @@
   .btn-danger{display:block;width:100%;border:1px solid var(--danger);color:var(--danger);background:var(--card);border-radius:14px;padding:13px;font-weight:700;margin-top:12px;cursor:pointer}
   .btn-danger.armed{background:var(--danger);color:#fff}
   .link{color:var(--gold-ink);background:none;border:0;padding:0;cursor:pointer;font-weight:700}
+  .pray-card{display:flex;align-items:center;gap:12px;width:100%;background:var(--navy);border:1.5px solid var(--gold);border-radius:16px;padding:14px 16px;margin-bottom:14px;color:var(--cream);text-align:left;cursor:pointer;font:inherit}
+  .pray-card .i{color:var(--gold);flex:none}.pray-card b{display:block;font-family:var(--serif);color:var(--gold);font-size:20px;letter-spacing:1px}.pray-card small{font-size:16px;color:#d9cfbb}
+  .pray-link{display:block;width:100%;margin-top:22px;background:transparent;border:1.5px solid var(--gold);color:var(--gold);border-radius:14px;padding:13px;font:inherit;font-size:18px;font-family:var(--serif);cursor:pointer}
+  .prayer{background:var(--navy);min-height:100vh;color:var(--cream);padding-bottom:40px}
+  .prayer .pbar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #2a3553;position:sticky;top:0;background:var(--navy);z-index:2}
+  .prayer .pbar .iconbtn{color:var(--gold)}
+  .prayer .pbtn{min-width:48px;height:44px;border:1px solid #5a6789;background:transparent;color:var(--cream);border-radius:10px;font:inherit;font-size:17px;cursor:pointer;padding:0 10px}
+  .prayer .pbtn.on{background:var(--gold);color:var(--navy);border-color:var(--gold);font-weight:700}
+  .prayer .ptitle{font-family:var(--serif);color:var(--gold);text-align:center;letter-spacing:3px;margin:22px 18px 14px;line-height:1.35}
+  .prayer .ptext{font-family:var(--serif);padding:0 22px;max-width:720px;margin:0 auto}
+  .prayer .ptext p{margin:0 0 1em}
+  .prayer .pname{color:var(--gold);border-bottom:1.5px solid var(--gold);padding:0 2px}
+  .prayer .pwake{text-align:center;color:#9aa3bd;margin:18px 22px 0;font-size:16px}
+  .prayer .ptitle.en{letter-spacing:0}
   .big{display:block;width:100%;border:0;background:var(--green);color:#fff;border-radius:16px;padding:18px;font-size:20px;font-weight:700;text-align:center;cursor:pointer;margin-bottom:14px}
   .big small{display:block;font-size:16px;font-weight:400;color:#cfe3dc;margin-top:4px}
 
@@ -383,7 +397,8 @@ const ICONS = {
   print:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   pen:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',
   file:'<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/>',
-  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  lotus:'<path d="M12 19c-3-2.2-4.5-5-4.5-8.5C9.5 11.5 11 13.5 12 16c1-2.5 2.5-4.5 4.5-5.5 0 3.5-1.5 6.3-4.5 8.5z"/><path d="M12 16c-1-3-1-6.5 0-10 1 3.5 1 7 0 10"/><path d="M7.5 10.5C5.5 10 4 10.3 3 11c.8 3.8 4.4 7.5 9 8M16.5 10.5c2-.5 3.5-.2 4.5.5-.8 3.8-4.4 7.5-9 8"/>'
 };
 function icon(n, size){ return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'+(size?' style="width:'+size+'px;height:'+size+'px"':'')+' aria-hidden="true">'+ICONS[n]+'</svg>'; }
 
@@ -724,7 +739,7 @@ document.addEventListener('touchend', function(e){
 /* ───────── Navigation ───────── */
 const TAB_OF = { home:'home', formWay:'home', donationForm:'home', itemForm:'home', saved:'home', finish:'home',
                  items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations', printBlank:'home', returnForm:'items', returnView:'items', printReturn:'items',
-                 places:'places', place:'places', placeForm:'places', team:'team', stats:'home' };
+                 places:'places', place:'places', placeForm:'places', team:'team', stats:'home', prayer:'home' };
 const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm','returnForm'];
 const OPEN_VIEWS = ['loading','login','register','pending','setpin'];
 function go(view, params, opts){
@@ -785,13 +800,14 @@ function signOut(){
 function render(){
   const v = S.view, m = $('#main');
   const tabs = $('#tabs');
-  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank' || v==='printReturn') tabs.hidden = true;
+  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank' || v==='printReturn' || v==='prayer') tabs.hidden = true;
   else { tabs.hidden = false; tabs.innerHTML = tabsHtml(TAB_OF[v]); }
   m.innerHTML = (VIEWS[v] || VIEWS.home)();
   if (v==='items') renderItemList();
   if (v==='itemForm' || v==='placeForm' || v==='donationForm') renderPhotos();
   if (v==='itemForm') renderCodeBox();
-  document.title = '供金饰百宝 · ' + t('供养登记','Donations');
+  document.title = '供金饰百宝 · ' + (v==='prayer' ? '广大发愿回向文' : t('供养登记','Donations'));
+  syncWakeLock();
 }
 function tabsHtml(on){
   function tb(k, ic, label){ return '<button class="tab'+(on===k?' on':'')+'" data-a="tab" data-t="'+k+'">'+icon(ic)+'<span>'+label+'</span></button>'; }
@@ -801,6 +817,9 @@ function tabsHtml(on){
 }
 function renderLoadError(){
   $('#main').innerHTML = '<div class="center"><p>'+t('载入失败','Couldn\'t load')+'</p><button class="btn" style="width:auto;padding:12px 24px" data-a="retry">'+t('再试','Try again')+'</button></div>';
+}
+function prayerCard(){
+  return '<button class="pray-card" data-a="openPrayer">'+icon('lotus',30)+'<span style="flex:1"><b>广大发愿回向文</b><small>'+t('请供养者手持供品念诵','For the donor to read, holding the offering')+'</small></span>'+icon('chev',22)+'</button>';
 }
 function topBar(title, opts){
   opts = opts || {};
@@ -881,7 +900,45 @@ function niceDate(){
   return t((d.getUTCMonth()+1)+' 月 '+d.getUTCDate()+' 日 · 星期'+wd, wdE+', '+todayDmy());
 }
 
+/* 广大发愿回向文: from the 供养详情 flyer (中文) and bwm.sg/offer3G (English). {N} is the donor's name. */
+const PRAYER = {
+  zh: {title:'广大发愿回向文', paras:[
+    '弟子{N}，今虔诚献上庄严供品，至心发愿回向：',
+    '愿我及家人，身心安康，福寿绵长、眷属和乐，诸事顺利，善缘具足，财富丰足，远离病苦忧恼，常得平安喜乐。',
+    '祈愿此生勤修善法，福增慧长，所求如愿，善根增长。生生世世生在天上人间，富贵自在，丰衣足食，值遇上师三宝，学弘宗大师清净圆满教法，生生增上，直至无上正等菩提。'], blank:'＿＿＿＿'},
+  en: {title:'Prayer of Aspiration and Dedication', paras:[
+    'I, {N}, your disciple, reverently present these beautiful offerings. With all my heart, I make these aspirations and dedicate the merit.',
+    'May my family and I enjoy health in body and mind, a long and blessed life, and harmony with those we love. May our endeavours go well, may favourable conditions come together, and may we have ample means. May we be free from illness, suffering and worry, and always live in peace and joy.',
+    'May I diligently practise virtue in this life. May my merit and wisdom grow, my wishes be fulfilled and my roots of virtue deepen. In life after life, may I be reborn in the human or celestial realms, with prosperity, freedom, and ample food and clothing. May I meet my excellent teachers and the Three Jewels, study and share the pure and complete teachings of Lama Tsongkhapa, and progress in every life until I attain unsurpassed, perfect awakening.'], blank:'________'}
+};
+const PRAYER_SIZES = [20, 24, 28, 32, 36];
+function prayerSize(){ const n = +LS.get('inv_psize'); return PRAYER_SIZES.indexOf(n) >= 0 ? n : 24; }
+function prayerLang(){ return S.prayerLang || LANG; }
+/** Keeps the screen on while the prayer is showing, where the phone allows it. */
+let prayerLock = null;
+function syncWakeLock(){
+  const want = S.view === 'prayer' && document.visibilityState === 'visible';
+  try {
+    if (want && !prayerLock && navigator.wakeLock) navigator.wakeLock.request('screen').then(function(l){ prayerLock = l; l.addEventListener('release', function(){ if (prayerLock === l) prayerLock = null; }); }).catch(function(){});
+    else if (!want && prayerLock) { const l = prayerLock; prayerLock = null; l.release().catch(function(){}); }
+  } catch(e) {}
+}
+document.addEventListener('visibilitychange', syncWakeLock);
+
 const VIEWS = {
+  prayer: function(){
+    const L = prayerLang(), P = PRAYER[L] || PRAYER.zh, size = prayerSize(), nm = String(S.params.name || '').trim();
+    const name = nm ? '<span class="pname">'+esc(nm)+'</span>' : P.blank;
+    const lb = function(k, label){ return '<button class="pbtn'+(L===k?' on':'')+'" data-a="prayerLang" data-v="'+k+'">'+label+'</button>'; };
+    return '<div class="prayer"><div class="pbar"><button class="iconbtn" data-a="prayerBack" aria-label="'+t('返回','Back')+'">'+icon('back')+'</button>'+
+      '<div style="flex:1"></div>'+lb('zh','中文')+lb('en','EN')+
+      '<button class="pbtn" data-a="prayerSize" data-v="-1" aria-label="'+t('字小一点','Smaller text')+'">A−</button>'+
+      '<button class="pbtn" data-a="prayerSize" data-v="1" aria-label="'+t('字大一点','Larger text')+'">A＋</button></div>'+
+      '<h1 class="ptitle'+(L==='en'?' en':'')+'" style="font-size:'+(size+6)+'px">'+esc(P.title)+'</h1>'+
+      '<div class="ptext" style="font-size:'+size+'px;line-height:'+(L==='zh'?1.9:1.6)+'">'+P.paras.map(function(x){ return '<p>'+esc(x).replace('{N}', name)+'</p>'; }).join('')+'</div>'+
+      '<p class="pwake">'+(navigator.wakeLock ? t('这一页打开时，屏幕会保持亮着。','The screen stays on while this page is open.') : '')+'</p></div>';
+  },
+
   loading: function(){ return '<div class="center"><div class="spin"></div><p>'+t('载入中…','Loading…')+'</p></div>'; },
 
   login: function(){
@@ -895,6 +952,8 @@ const VIEWS = {
       '<button class="btn gold" id="loginBtn" type="submit">'+t('登入','Sign in')+'</button></form>'+
       '<p style="text-align:center;margin-top:16px;color:#cdbf9f">'+t('第一次来？输入号码，密码留空，按登入。','First time? Enter your number, leave the PIN empty, tap Sign in.')+'<br>'+
       t('忘记密码？请负责人帮你重设。','Forgot your PIN? Ask a lead to reset it.')+'</p>'+
+      '<button class="pray-link" data-a="openPrayer">'+icon('lotus',22)+' '+t('打开回向文','Open the dedication prayer')+'</button>'+
+      '<p style="text-align:center;margin:8px 0 0;color:#9aa3bd">'+t('不用登入，谁都可以打开','No sign-in needed')+'</p>'+
       '<div class="foot">吉祥宝聚寺</div></div>';
   },
 
@@ -940,7 +999,7 @@ const VIEWS = {
     if (!isLead()) {
       const mine = S.donations.filter(function(d){ return d.mine; });
       const miss = mine.filter(missingPhoto);
-      h += big;
+      h += big + prayerCard();
       const myItems = S.items.filter(function(i){ return mine.some(function(d){ return d.id===i.donationId; }); });
       if (mine.length) h += '<button class="mytotal" data-a="tab" data-t="donations">'+t('我至今登记了 <b>'+mine.length+'</b> 份记录 · <b>'+myItems.length+'</b> 件供品','So far I\'ve recorded <b>'+mine.length+'</b> record'+(mine.length>1?'s':'')+' · <b>'+myItems.length+'</b> item'+(myItems.length>1?'s':''))+'</button>';
       if (miss.length) h += '<button class="todo" data-a="fixPhotos"><span>'+icon('camera',20)+' '+t(miss.length+' 份表格还没拍照', miss.length+' form'+(miss.length>1?'s':'')+' not photographed yet')+'</span><b>'+t('补拍','Fix')+' ›</b></button>';
@@ -959,7 +1018,7 @@ const VIEWS = {
     const pend = S.team.filter(function(m){ return m.status==='pending'; });
     const newCodes = S.codes.filter(function(c){ return c.toCheck; });
     const unplaced = S.items.filter(function(i){ return !placeById(i.placeId); });
-    h += big +
+    h += big + prayerCard() +
       '<button class="total" data-a="openStats"><span class="k">'+t('至今共收到 · 查看统计 ›','Received so far · See stats ›')+'</span><div class="nums">'+
       '<div><b>'+S.donations.length+'</b><span class="u">'+t('供养记录','Records')+'</span></div>'+
       '<div><b>'+S.items.length+'</b><span class="u">'+t('供品','Items')+'</span></div></div></button>'+
@@ -1102,6 +1161,7 @@ const VIEWS = {
     } else if (!has) {
       h += '<div class="note">'+t('物件编号都写上表格了吗？','Are all the ref. nos. written on the form?')+'\n'+refs.map(esc).join(' · ')+'</div>';
     }
+    h += '<button class="pray-card" data-a="openPrayer" data-id="'+esc(d.id)+'">'+icon('lotus',30)+'<span style="flex:1"><b>'+t('请供养者念回向文','Donor reads the prayer')+'</b><small>'+t('手持供品，至佛前念诵','Holding the offering, before the Buddha')+'</small></span>'+icon('chev',22)+'</button>';
     if (has) h += '<div class="done-line">'+icon('check',22)+' '+t('表格照片已存（'+d.formCount+' 张）','Form photo saved ('+d.formCount+')')+'</div>';
     h += shootHtml(d, has);
     h += has ? '<button class="btn" style="margin-top:4px" data-a="home">'+t('完成，回首页','Done, back to Home')+'</button>'
@@ -1939,6 +1999,21 @@ document.addEventListener('click', function(e){
       else if (FORM_VIEWS.indexOf(S.view) >= 0) S.form = null;
       back(); break;
     case 'menu': openMenu(); break;
+    case 'openPrayer': {
+      // From a donation's last step, the donor's own name goes in; an anonymous donor's stays blank
+      const d = id ? donById(id) : null;
+      S.prayerLang = '';
+      go('prayer', {name: d && !d.nameHidden && !d.anonymous ? (d.donor || '') : ''});
+      break;
+    }
+    case 'prayerBack':
+      if (!S.token) { S.view = 'login'; S.params = {}; render(); window.scrollTo(0,0); } else back();
+      break;
+    case 'prayerLang': S.prayerLang = el.getAttribute('data-v'); render(); break;
+    case 'prayerSize': {
+      const k = PRAYER_SIZES.indexOf(prayerSize()) + (+el.getAttribute('data-v'));
+      LS.set('inv_psize', String(PRAYER_SIZES[Math.max(0, Math.min(PRAYER_SIZES.length-1, k))])); render(); break;
+    }
     case 'lang': {
       setLang(el.getAttribute('data-v'));
       const inMenu = !$('#modal').hidden;
