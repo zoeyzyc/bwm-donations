@@ -67,6 +67,17 @@
   .btn-danger{display:block;width:100%;border:1px solid var(--danger);color:var(--danger);background:var(--card);border-radius:14px;padding:13px;font-weight:700;margin-top:12px;cursor:pointer}
   .btn-danger.armed{background:var(--danger);color:#fff}
   .link{color:var(--gold-ink);background:none;border:0;padding:0;cursor:pointer;font-weight:700}
+  .copylast{display:block;width:100%;margin:0 0 14px;padding:12px 14px;border:1.5px solid var(--gold-ink);color:var(--gold-ink);background:#fffaf0;border-radius:12px;font:inherit;font-size:17px;text-align:left;cursor:pointer}
+  .tagbtn{display:block;width:100%;margin:0 0 14px;padding:14px 16px;border:0;background:var(--green);color:#fff;border-radius:14px;font:inherit;font-size:19px;font-weight:700;text-align:left;cursor:pointer}
+  .tagbtn small{display:block;font-weight:400;font-size:16px;color:#dfe9e3;margin-top:2px}
+  label.pick{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;line-height:1.4}
+  label.pick input{width:24px;height:24px;flex:none;margin:2px 0 0;accent-color:var(--green)}
+  .tagprev{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
+  .tagbig{position:relative;width:100%;max-width:420px;aspect-ratio:45/25;background:center/100% 100% no-repeat;border-radius:4px}
+  .tagbig .tn{position:absolute;left:11.3%;width:44.7%;bottom:54.4%;text-align:center;font-family:var(--serif);font-weight:700;color:#1f3a34;font-size:max(16px,calc(24px * var(--k,1)));line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tagbig .tr{position:absolute;left:7.6%;width:69.1%;top:59%;text-align:center;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;color:#3c2d14;font-size:17px;letter-spacing:.5px}
+  .tagsheets{display:none}
+  .tagbig .tn.two{white-space:normal;font-size:16px;line-height:1.05;bottom:52%}
   .pray-card{display:flex;align-items:center;gap:12px;width:100%;background:var(--navy);border:1.5px solid var(--gold);border-radius:16px;padding:14px 16px;margin-bottom:14px;color:var(--cream);text-align:left;cursor:pointer;font:inherit}
   .pray-card .i{color:var(--gold);flex:none}.pray-card b{display:block;font-family:var(--serif);color:var(--gold);font-size:20px;letter-spacing:1px}.pray-card small{font-size:16px;color:#d9cfbb}
   .pray-link{display:block;width:100%;margin-top:22px;background:transparent;border:1.5px solid var(--gold);color:var(--gold);border-radius:14px;padding:13px;font:inherit;font-size:18px;font-family:var(--serif);cursor:pointer}
@@ -331,6 +342,16 @@
   .blankway b{display:block;font-size:17px}
   @media print{
     .noprint,.tabs,.toast,.modal,.top{display:none !important}
+    .tagsheets{display:block !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .tagpage{position:relative;width:210mm;height:296.5mm;overflow:hidden;page-break-after:always;break-after:page}
+    .tagpage:last-child{page-break-after:auto;break-after:auto}
+    .tagcell{position:absolute;width:45mm;height:25mm;background-size:100% 100%;background-repeat:no-repeat}
+    .tagcell .tn{position:absolute;left:5.1mm;width:20.1mm;top:7.2mm;height:4.3mm;text-align:center;font-family:"Noto Serif SC","Songti SC","STSong",serif;font-weight:700;color:#1f3a34;font-size:calc(3.5mm * var(--k,1));line-height:4.3mm;white-space:nowrap;overflow:hidden}
+    .tagcell .tr{position:absolute;left:3.4mm;width:31.3mm;top:15.3mm;text-align:center;font-family:ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-weight:700;color:#3c2d14;font-size:2.55mm;line-height:3.4mm}
+    .tagcell .tn.two{white-space:normal;font-size:2.05mm;line-height:2.2mm;top:7mm;height:4.4mm;display:flex;align-items:flex-end;justify-content:center;word-break:break-word}
+    .cm{position:absolute;display:block;background:#555}
+    .cm.v{width:.2mm;height:5mm}
+    .cm.h{height:.2mm;width:5mm}
     html,body,#app{background:#fff}
     main{padding:0}
     #app{max-width:none}
@@ -405,8 +426,9 @@ function icon(n, size){ return '<svg class="i" viewBox="0 0 24 24" fill="none" s
 /* ───────── State ───────── */
 const S = { phone:null, user:null, items:[], places:[], donations:[], codes:[], team:[], view:'loading', params:{}, stack:[],
             typeFilter:'', search:'', donFilter:'', form:null, itemDraft:null, photoCache:{}, photoPending:{},
-            gIdx:0, galPhotos:[], picking:false, pendingPhone:'', pendingName:'', pendingPin:'', token:null, saving:false, typed:{}, formShot:null };
-const MAXP = 5;   // photos per piece / place / signed form
+            gIdx:0, galPhotos:[], picking:false, pendingPhone:'', pendingName:'', pendingPin:'', token:null, saving:false, typed:{}, formShot:null, lastPiece:{} };
+const MAXP = 5;   // photos per piece / place / return slip
+const MAXF = 20;  // photos of the signed paper form(s): one per page
 const SAVED_MS = window.__SAVED_MS || 900;
 const NO_PLACE = '';
 const NEW_CODE = '__new__';
@@ -506,7 +528,10 @@ function errMsg(e){
     RETURN_NOT_FOUND:['找不到这次退还，请刷新。','This return wasn\'t found. Please refresh.'],
     DOC_TOO_BIG:['文件太大（最大 5 MB），请换一份或改用拍照。','That file is over 5 MB. Try another, or take a photo instead.'],
     DOC_NOT_PDF:['只能选 PDF 或图片。','Please choose a PDF or an image.'],
-    PHOTO_LIMIT:['最多 5 张照片。','Up to 5 photos.'],
+    PHOTO_LIMIT:['照片太多了。','Too many photos.'],
+    WEIGHT_INVALID:['重量请填数字，例如 4.86。','Enter the weight as a number, e.g. 4.86.'],
+    NOTHING_CHOSEN:['请至少选一件。','Choose at least one item.'],
+    TOO_MANY:['一次太多了，请分几次。','Too many at once. Please do it in parts.'],
     DATE_REQUIRED:['请填写收到的日期。','Enter the date received.'],
     DONOR_REQUIRED:['请填写供养者姓名。','Enter the donor\'s name.'],
     RECEIVED_BY_REQUIRED:['请选择接收人：谁亲手收到这份供养？','Choose who received it: who physically took this offering?'],
@@ -661,8 +686,9 @@ function onPhotoPicked(e){
   e.target.value = '';
   const form = S.form;
   if (!files.length || !form || !form.photos) return;
-  const take = files.slice(0, Math.max(0, MAXP - form.photos.length));
-  if (files.length > take.length) toast(t('最多 5 张，多出的没有加入。','Up to 5 photos, so the extra ones were skipped.'), true);
+  const cap = form.form==='donation' ? MAXF : MAXP;
+  const take = files.slice(0, Math.max(0, cap - form.photos.length));
+  if (files.length > take.length) toast(t('最多 '+cap+' 张，多出的没有加入。','Up to '+cap+' photos, so the extra ones were skipped.'), true);
   if (!take.length) return;
   S.picking = true; renderPhotos();
   take.reduce(function(p, f){
@@ -682,9 +708,9 @@ function onFormShot(e){
   e.target.value = '';
   const d = donById(S.params.id);
   if (!files.length || !d) return;
-  const room = MAXP - (d.formCount || 0);
+  const room = MAXF - (d.formCount || 0);
   const take = files.slice(0, Math.max(0, room));
-  if (!take.length) { toast(t('最多 5 张照片。','Up to 5 photos.'), true); return; }
+  if (!take.length) { toast(t('最多 '+MAXF+' 张照片。','Up to '+MAXF+' photos.'), true); return; }
   S.formShot = { did: d.id, photos: [] };
   modalSaving(t('准备照片…','Preparing photos…'));
   take.reduce(function(p, f){
@@ -739,7 +765,7 @@ document.addEventListener('touchend', function(e){
 /* ───────── Navigation ───────── */
 const TAB_OF = { home:'home', formWay:'home', donationForm:'home', itemForm:'home', saved:'home', finish:'home',
                  items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations', printBlank:'home', returnForm:'items', returnView:'items', printReturn:'items',
-                 places:'places', place:'places', placeForm:'places', team:'team', stats:'home', prayer:'home' };
+                 places:'places', place:'places', placeForm:'places', team:'team', stats:'home', prayer:'home', printTags:'home', handMany:'home', docMiss:'home' };
 const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm','returnForm'];
 const OPEN_VIEWS = ['loading','login','register','pending','setpin'];
 function go(view, params, opts){
@@ -778,7 +804,7 @@ function refresh(showToast){
       else if (S.view==='place' && !placeById(S.params.id)) go('home',{}, {tab:true});
       else if (['donation','printForm','finish'].indexOf(S.view)>=0 && !donById(S.params.id)) go('home',{}, {tab:true});
       else if (['returnView','printReturn'].indexOf(S.view)>=0 && !retById(S.params.id)) go('home',{}, {tab:true});
-      else if (!isLead() && ['items','places','team','place','handForm','stats'].indexOf(S.view)>=0) go('home',{}, {tab:true});
+      else if (!isLead() && ['items','places','team','place','stats','docMiss'].indexOf(S.view)>=0) go('home',{}, {tab:true});
       else render();
     }
     if (showToast) toast(t('已更新','Up to date'));
@@ -800,7 +826,7 @@ function signOut(){
 function render(){
   const v = S.view, m = $('#main');
   const tabs = $('#tabs');
-  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank' || v==='printReturn' || v==='prayer') tabs.hidden = true;
+  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank' || v==='printReturn' || v==='prayer' || v==='printTags') tabs.hidden = true;
   else { tabs.hidden = false; tabs.innerHTML = tabsHtml(TAB_OF[v]); }
   m.innerHTML = (VIEWS[v] || VIEWS.home)();
   if (v==='items') renderItemList();
@@ -817,6 +843,57 @@ function tabsHtml(on){
 }
 function renderLoadError(){
   $('#main').innerHTML = '<div class="center"><p>'+t('载入失败','Couldn\'t load')+'</p><button class="btn" style="width:auto;padding:12px 24px" data-a="retry">'+t('再试','Try again')+'</button></div>';
+}
+/** Who may print tags / hand over: leads for everything, collectors for the donations they recorded. */
+function canHandleItem(i){ return !!(S.user && S.user.lead) || !!i.mine || !!(donById(i.donationId)||{}).mine; }
+function lastPieceOf(did){
+  const id = S.lastPiece[did]; const it = id && itemById(id);
+  if (it && it.donationId===did) return it;
+  const l = piecesOf(did); return l.length ? l[l.length-1] : null;
+}
+function docMissing(i){ return (i.receipt==='Yes' && !(i.receiptPhotos||[]).length && i.receiptPhotos) || (i.certificate==='Yes' && !(i.certPhotos||[]).length && i.certPhotos); }
+function tagCards(items){
+  const unTag = items.filter(function(i){ return !i.tagPrinted; }), unHand = items.filter(function(i){ return !i.holder; });
+  return (unTag.length ? '<button class="todo" data-a="printTags" data-all="1"><span>🏷 '+t(unTag.length+' 件供养牌还没印', unTag.length+' tag'+(unTag.length>1?'s':'')+' not printed')+'</span><b>'+t('一起印','Print')+' ›</b></button>' : '')+
+         (unHand.length ? '<button class="todo" data-a="openHandMany"><span>→ '+t(unHand.length+' 件还没交接', unHand.length+' item'+(unHand.length>1?'s':'')+' not handed over')+'</span><b>'+t('交接','Hand over')+' ›</b></button>' : '');
+}
+/** Name on a 供养牌: anonymous donors are 善信. */
+function tagName(d){
+  if (!d || d.anonymous) return '善信';
+  return d.donor || ((S.typed[d.id]||{}).donor) || '善信';
+}
+const TAG_ART = 'data:image/webp;base64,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';
+const TAGS_PER_PAGE = 44;   // 4 across × 11 down, 45 × 25 mm each, no gaps (the 小供养牌 A4 template)
+function tagListFor(p){
+  if (p.ids) return p.ids.map(itemById).filter(Boolean);
+  if (p.did) return piecesOf(p.did);
+  if (p.all) return S.items.filter(function(i){ return !i.tagPrinted && canHandleItem(i); });
+  return [];
+}
+function tagHtml(it, cls, pos){
+  const d = donById(it.donationId);
+  const nm = tagName(d);
+  // long names shrink to fit the line: a Chinese character counts 1, a Latin letter about half
+  const units = Array.from(nm).reduce(function(n, ch){ return n + (/[\u2e80-\u9fff\uf900-\ufaff]/.test(ch) ? 1 : 0.55); }, 0);
+  // very long names (with a space) go on two lines instead of getting tiny
+  const two = units > 9 && /\s/.test(nm.trim());
+  const k = two ? 1 : Math.max(0.5, Math.min(1, 5.6 / Math.max(units, 1)));
+  return '<div class="'+cls+'" style="--k:'+k.toFixed(2)+';background-image:url('+TAG_ART+')'+(pos||'')+'"><span class="tn'+(two?' two':'')+'">'+esc(nm)+'</span><span class="tr">'+esc(it.ref)+'</span></div>';
+}
+function tagSheets(list){
+  let h = '';
+  for (let p = 0; p < list.length; p += TAGS_PER_PAGE) {
+    h += '<div class="tagpage">';
+    list.slice(p, p + TAGS_PER_PAGE).forEach(function(it, k){
+      const c = k % 4, r = Math.floor(k / 4);
+      h += tagHtml(it, 'tagcell', ';left:'+(15+45*c)+'mm;top:'+(11+25*r)+'mm');
+    });
+    // cut marks outside the grid, like the template
+    for (let c = 0; c <= 4; c++) h += '<i class="cm v" style="left:'+(15+45*c)+'mm;top:5mm"></i><i class="cm v" style="left:'+(15+45*c)+'mm;top:287mm"></i>';
+    for (let r = 0; r <= 11; r++) h += '<i class="cm h" style="top:'+(11+25*r)+'mm;left:9mm"></i><i class="cm h" style="top:'+(11+25*r)+'mm;left:196mm"></i>';
+    h += '</div>';
+  }
+  return h;
 }
 function prayerCard(){
   return '<button class="pray-card" data-a="openPrayer">'+icon('lotus',30)+'<span style="flex:1"><b>广大发愿回向文</b><small>'+t('请供养者手持供品念诵','For the donor to read, holding the offering')+'</small></span>'+icon('chev',22)+'</button>';
@@ -1003,6 +1080,7 @@ const VIEWS = {
       const myItems = S.items.filter(function(i){ return mine.some(function(d){ return d.id===i.donationId; }); });
       if (mine.length) h += '<button class="mytotal" data-a="tab" data-t="donations">'+t('我至今登记了 <b>'+mine.length+'</b> 份记录 · <b>'+myItems.length+'</b> 件供品','So far I\'ve recorded <b>'+mine.length+'</b> record'+(mine.length>1?'s':'')+' · <b>'+myItems.length+'</b> item'+(myItems.length>1?'s':''))+'</button>';
       if (miss.length) h += '<button class="todo" data-a="fixPhotos"><span>'+icon('camera',20)+' '+t(miss.length+' 份表格还没拍照', miss.length+' form'+(miss.length>1?'s':'')+' not photographed yet')+'</span><b>'+t('补拍','Fix')+' ›</b></button>';
+      h += tagCards(myItems);
       const todays = mine.filter(function(d){ return d.createdIso===today; });
       h += '<div class="sec">'+t('我今天登记的','Recorded by me today')+'</div></div>';
       h += todays.length ? todays.map(donRow).join('') : '<div class="empty" style="padding-top:8px">'+t('今天还没有登记。','Nothing recorded today yet.')+'</div>';
@@ -1035,6 +1113,11 @@ const VIEWS = {
       todo.push('<button class="card" data-a="checkCodes">✦ '+(c.kind==='Type'?t('新类型','New type'):t('新材质','New material'))+'「'+esc(bi(c.name))+' '+esc(c.code)+'」'+
         '<span class="s">'+esc(c.addedBy)+' '+t('新增 · 请看看对不对','added this · please check it')+'</span></button>');
     });
+    const unTag = S.items.filter(function(i){ return !i.tagPrinted; }), unHand = S.items.filter(function(i){ return !i.holder; });
+    if (unTag.length) todo.push('<button class="card" data-a="printTags" data-all="1">🏷 '+t(unTag.length+' 件供品的供养牌还没印 · 一起印', unTag.length+' item'+(unTag.length>1?'s':'')+' without a printed tag · Print them')+'</button>');
+    if (unHand.length) todo.push('<button class="card" data-a="openHandMany">→ '+t(unHand.length+' 件还没交接 · 交给本闻法师', unHand.length+' item'+(unHand.length>1?'s':'')+' not handed over yet')+'</button>');
+    const noDoc = S.items.filter(docMissing);
+    if (noDoc.length) todo.push('<button class="card" data-a="openDocMiss">'+icon('file',20)+' '+t(noDoc.length+' 件选了有单据／证书，没拍照', noDoc.length+' item'+(noDoc.length>1?'s':'')+' marked with a receipt or certificate but no photo')+'</button>');
     if (unplaced.length) todo.push('<button class="card" data-a="showUnplaced">'+icon('pin',20)+' '+t(unplaced.length+' 件供品未定存放处', unplaced.length+' item'+(unplaced.length>1?'s':'')+' with no storage set')+'</button>');
     if (todo.length) h += '<div class="sec">'+t('需要处理','Needs attention')+'</div>'+todo.join('');
     h += '<div class="sec" style="margin-top:14px">'+t('最近的供养记录','Recent records')+(S.donations.length?'<button class="link" data-a="tab" data-t="donations">'+t('全部','All')+' ›</button>':'')+'</div></div>';
@@ -1115,9 +1198,11 @@ const VIEWS = {
     return topBar(editing ? t('修改供品','Edit item') : t('加入供品','Add an item'), {k: editing ? '' : t('第 '+n+' 件','Item '+n)})+
       '<form class="pad" id="itemFormEl" novalidate>'+
       (d ? '<div class="ctx">'+t('供养记录','Record')+'：<b>'+esc(donTitle(d))+'</b></div>' : '')+
+      (!editing && lastPieceOf(f.donationId) ? '<button type="button" class="copylast" data-a="copyLast">⧉ '+t('复制上一件（类型、材质、单据、证书、存放处）','Copy the last item (type, material, receipt, certificate, storage)')+'</button>' : '')+
       lbl(t('供品照片','Photos of the item'),'req')+photoFieldHtml()+
       '<div class="field">'+lbl(t('品名','What is it'),'req')+'<input class="in" data-f="name" value="'+esc(f.name)+'" maxlength="200" placeholder="'+t('金戒指（花纹）','gold ring with flower carving')+'"></div>'+
       '<div id="codeBox"></div>'+
+      '<div class="field">'+lbl(t('重量（克）','Weight (g)'),'opt')+'<input class="in" data-f="weight" type="text" inputmode="decimal" value="'+esc(f.weight)+'" placeholder="4.86"></div>'+
       '<div class="field">'+lbl(t('估价 (S$)','Estimated value (S$)'),'opt')+
         (editing && !isLead() ? '<div class="lockbox" style="margin:0">'+icon('lock',18)+' '+t('只有负责人看得到','Visible to leads only')+'</div>'
           : '<input class="in" data-f="value" type="text" inputmode="decimal" value="'+esc(f.value)+'" placeholder="700">'+
@@ -1161,6 +1246,7 @@ const VIEWS = {
     } else if (!has) {
       h += '<div class="note">'+t('物件编号都写上表格了吗？','Are all the ref. nos. written on the form?')+'\n'+refs.map(esc).join(' · ')+'</div>';
     }
+    if (list.length) h += '<button class="tagbtn" data-a="printTags" data-did="'+esc(d.id)+'">🏷 '+t('打印供养牌（'+list.length+' 张）','Print the tags ('+list.length+')')+'<small>'+t('印好剪下，挂上每件供品','Cut them out and attach one to each item')+'</small></button>';
     h += '<button class="pray-card" data-a="openPrayer" data-id="'+esc(d.id)+'">'+icon('lotus',30)+'<span style="flex:1"><b>'+t('请供养者念回向文','Donor reads the prayer')+'</b><small>'+t('手持供品，至佛前念诵','Holding the offering, before the Buddha')+'</small></span>'+icon('chev',22)+'</button>';
     if (has) h += '<div class="done-line">'+icon('check',22)+' '+t('表格照片已存（'+d.formCount+' 张）','Form photo saved ('+d.formCount+')')+'</div>';
     h += shootHtml(d, has);
@@ -1209,6 +1295,8 @@ const VIEWS = {
         [t('类型','Type'), esc(codeName('Type', it.type))+' · '+esc(it.type)],
         [t('材质','Material'), esc(codeName('Material', it.material))+' · '+esc(it.material)],
         [t('估价','Est. value'), it.hidden ? hiddenTag() : esc(money(it.value))],
+        [t('重量','Weight'), it.weight!=='' && it.weight!=null ? esc(it.weight)+' '+t('克','g') : '—'],
+        [t('供养牌','Tag'), it.tagPrinted ? t('已印 · ','Printed · ')+esc(it.tagPrinted) : '<span style="color:var(--warn)">'+t('还没印','Not printed yet')+'</span>'],
         [t('购买单据','Receipt'), esc(ynText(it.receipt))],
         [t('证书','Certificate'), esc(ynText(it.certificate))]
       ])+
@@ -1224,8 +1312,9 @@ const VIEWS = {
            '<div class="cap"><span>'+esc(placeLabel(p))+'</span>'+(isLead()?icon('chev',20):'')+'</div></button>'
          : '<div class="unplaced"><p>'+t('未定存放处','No storage set')+'</p>'+(it.editable?'<button class="btn" data-a="choosePlace" data-id="'+esc(it.id)+'">'+t('选择存放处','Choose storage')+'</button>':'')+'</div>')+
       '<p class="lbl" style="margin-top:16px">'+t('记录','History')+'</p><ul class="hist">'+hist.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>'+
-      (isLead() && !it.returned ? '<button class="btn" data-a="handOver" data-id="'+esc(it.id)+'">'+t('交接','Hand over')+'</button>'+
-        '<button class="btn-ret" data-a="startReturn" data-id="'+esc(it.id)+'">↩︎ '+t('退还给供养者','Return to donor')+'</button>' : '')+
+      (canHandleItem(it) && !it.returned ? '<button class="btn2" style="width:100%;margin-bottom:10px" data-a="printTags" data-id="'+esc(it.id)+'">🏷 '+(it.tagPrinted?t('再印供养牌','Print the tag again'):t('打印供养牌','Print the tag'))+'</button>'+
+        '<button class="btn" data-a="handOver" data-id="'+esc(it.id)+'">'+t('交接','Hand over')+'</button>' : '')+
+      (isLead() && !it.returned ? '<button class="btn-ret" data-a="startReturn" data-id="'+esc(it.id)+'">↩︎ '+t('退还给供养者','Return to donor')+'</button>' : '')+
       (it.notes?'<p class="lbl" style="margin-top:16px">'+t('备注','Notes')+'</p><p class="pnote">'+esc(it.notes)+'</p>':'<div style="height:16px"></div>')+
       '<p class="sub">'+t('更新','Updated by')+' '+esc(it.updatedBy)+(it.updatedAt?' · '+esc(it.updatedAt):'')+'</p></div>';
   },
@@ -1264,6 +1353,11 @@ const VIEWS = {
     if (d.formPhotos && d.formPhotos.length) h += '<p class="lbl">'+t('签好的表格','Signed form')+'</p><div class="tiles">'+d.formPhotos.map(function(id){ return '<div class="tilew">'+photoTag(id, 400, 'tile')+'</div>'; }).join('')+'</div>';
     if (missingPhoto(d) && (d.mine || isLead())) h += '<button class="shoot" data-a="openFinish" data-id="'+esc(d.id)+'">'+icon('camera',22)+' '+t('拍下签好的表格','Photograph the signed form')+'</button>';
     if (list.length && canPrint(d)) h += '<button class="btn2" style="width:100%;margin-bottom:8px" data-a="printForm" data-id="'+esc(d.id)+'">'+icon('print',20)+t('打印表格','Print the form')+'</button>';
+    if (list.length && (d.mine || (S.user && S.user.lead))) {
+      const unp = list.filter(function(i){ return !i.tagPrinted; }).length, notHanded = list.filter(function(i){ return !i.holder; }).length;
+      h += '<button class="btn2" style="width:100%;margin-bottom:8px" data-a="printTags" data-did="'+esc(d.id)+'">🏷 '+t('打印供养牌（'+list.length+' 张）','Print tags ('+list.length+')')+(unp && unp<list.length?' · '+t(unp+' 张没印过',unp+' not printed'):'')+'</button>';
+      if (notHanded) h += '<button class="btn2" style="width:100%;margin-bottom:8px" data-a="openHandMany" data-did="'+esc(d.id)+'">→ '+t('交给本闻法师（'+notHanded+' 件）','Hand to Ven. Ben Wen ('+notHanded+')')+'</button>';
+    }
     h += '</div><div class="pad" style="padding-top:0"><p class="sec" style="margin:0">'+t('供品','Items')+' · '+list.length+'</p></div>'+
       (list.length ? list.map(itemRow).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有供品','No items yet')+'</div>')+
       (d.editable ? '<div class="pad"><button class="btn" data-a="addPiece" data-id="'+esc(d.id)+'">＋ '+t('加入供品','Add an item')+'</button>'+
@@ -1274,13 +1368,57 @@ const VIEWS = {
     return h;
   },
 
+  printTags: function(){
+    const list = tagListFor(S.params);
+    if (!list.length) return topBar(t('打印供养牌','Print tags'))+'<div class="empty">'+t('没有要印的供养牌。','No tags to print.')+'</div>';
+    const pages = Math.ceil(list.length / TAGS_PER_PAGE);
+    return topBar(t('打印供养牌','Print tags'), {k: t(list.length+' 张 · '+pages+' 页 A4', list.length+' tag'+(list.length>1?'s':'')+' · '+pages+' A4 page'+(pages>1?'s':'')),
+                  right:'<button class="btn gold" style="width:auto;padding:10px 16px" data-a="doPrintTags">'+t('打印','Print')+'</button>'})+
+      '<div class="pad noprint"><div class="note" style="white-space:normal">'+t('用普通 A4 纸。打印时比例选「实际大小」或 100%，不要「缩放以适合」。印好后沿裁切线剪开。','Use plain A4 paper. When printing, choose "Actual size" or 100%, not "Fit to page". Then cut along the marks.')+'</div>'+
+      '<div class="tagprev">'+list.map(function(it){ return tagHtml(it, 'tagbig'); }).join('')+'</div></div>'+
+      '<div class="tagsheets">'+tagSheets(list)+'</div>';
+  },
+
+  handMany: function(){
+    const H = S.form; if (!H || H.form!=='handmany') return VIEWS.home();
+    const list = S.items.filter(function(i){ return !i.holder && canHandleItem(i); });
+    const groups = {};
+    list.forEach(function(i){ (groups[i.donationId] = groups[i.donationId] || []).push(i); });
+    const nSel = list.filter(function(i){ return H.sel[i.id]; }).length;
+    let h = topBar(t('交接','Hand over'), {k: t('交给本闻法师','To Ven. Ben Wen')})+'<form class="pad" id="handManyEl" novalidate>';
+    if (!list.length) return h + '<div class="empty">'+t('所有供品都交接了。','Every item has been handed over.')+'</div></form>';
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="lbl" style="margin:0">'+t('选择供品','Choose the items')+' · '+nSel+' / '+list.length+'</span>'+
+      '<button type="button" class="link" data-a="handAll">'+(nSel===list.length?t('全部不选','Clear all'):t('全选','Select all'))+'</button></div>';
+    Object.keys(groups).forEach(function(did){
+      const d = donById(did);
+      h += '<p class="sub" style="margin:12px 0 6px">'+esc(d ? donName(d)+' · '+d.date : '')+'</p>';
+      groups[did].forEach(function(i){
+        h += '<label class="pick"><input type="checkbox" data-hsel="'+esc(i.id)+'"'+(H.sel[i.id]?' checked':'')+'><span><b class="mono">'+esc(i.ref)+'</b><br>'+esc(i.name)+'</span></label>';
+      });
+    });
+    h += '<div class="field" style="margin-top:16px">'+lbl(t('交给','Handed to'),'req')+'<input class="in" data-f="toName" value="'+esc(H.toName)+'" maxlength="100"></div>'+
+      '<div class="field">'+lbl(t('日期','Date'),'')+'<input class="in" data-f="date" type="date" value="'+esc(H.date)+'"></div>'+
+      '<label class="pick"><input type="checkbox" id="hmOk1"'+(H.ok1?' checked':'')+'><span>'+t('每件都挂上了供养牌','Each item has its tag on')+'</span></label>'+
+      '<label class="pick"><input type="checkbox" id="hmOk2"'+(H.ok2?' checked':'')+'><span>'+t('原始单据、证书留在寺里，没有一起交出','Original receipts and certificates stay at the monastery')+'</span></label>'+
+      '<p class="err-text" id="formErr" hidden></p>'+
+      '<button class="btn" id="saveBtn" type="submit">'+t('确认交接 '+nSel+' 件','Hand over '+nSel+' item'+(nSel===1?'':'s'))+'</button></form>';
+    return h;
+  },
+
+  docMiss: function(){
+    const list = S.items.filter(docMissing);
+    return topBar(t('缺单据／证书照片','Missing receipt / certificate photos'))+
+      '<div class="pad"><p class="sub" style="margin:0">'+t('这些供品选了有单据或证书，但还没拍照。打开供品，按修改，补拍。','These items are marked with a receipt or certificate but have no photo. Open one, tap Edit, and add the photo.')+'</p></div>'+
+      (list.length ? list.map(itemRow).join('') : '<div class="empty">'+t('都拍好了。','All done.')+'</div>');
+  },
+
   printForm: function(){
     const d = donById(S.params.id);
     if (!d || !canPrint(d)) return '<div class="empty">'+t('找不到','Not found')+'</div>';
     const typed = S.typed[d.id] || {};
     const rows = piecesOf(d.id).map(function(i){
       const v = i.value!==undefined ? i.value : (typed.values||{})[i.id];
-      return { ref:i.ref, name:i.name, value:(v===''||v==null?'':Number(v).toLocaleString('en-SG')), receipt:i.receipt, cert:i.certificate };
+      return { ref:i.ref, name:i.name+(i.weight!==''&&i.weight!=null?' · '+i.weight+' g':''), value:(v===''||v==null?'':Number(v).toLocaleString('en-SG')), receipt:i.receipt, cert:i.certificate };
     });
     const stu = d.isStudent!==undefined ? d.isStudent : !!typed.isStudent;
     return topBar(t('打印表格','Print the form'), {right:'<button class="btn gold" style="width:auto;padding:10px 16px" data-a="doPrint">'+t('打印','Print')+'</button>'})+
@@ -1547,12 +1685,13 @@ function setPageSize(){
   let st = document.getElementById('pageSize');
   if (!st) { st = document.createElement('style'); st.id = 'pageSize'; document.head.appendChild(st); }
   const a5 = S.view==='printReturn' || (S.view==='printBlank' && S.params.kind==='return');
-  st.textContent = '@media print{@page{size:' + (a5 ? 'A5;margin:8mm' : 'A4 landscape;margin:8mm 11mm') + '}}';
+  st.textContent = S.view==='printTags' ? '@media print{@page{size:A4 portrait;margin:0}}'
+    : '@media print{@page{size:' + (a5 ? 'A5;margin:8mm' : 'A4 landscape;margin:8mm 11mm') + '}}';
 }
 function canPrint(d){ return !!d && ((isLead() && !d.contactHidden) || d.mine); }
 function shootHtml(d, has){
   return '<label class="shoot" for="formCamIn" data-a="shotFor" data-id="'+esc(d.id)+'">'+icon('camera',24)+' '+(has?t('再拍一张','Add another photo'):t('拍照','Take the photo'))+
-    '<small>'+(has?t('最多 5 张','Up to 5'):t('电话、见证人等都在照片里','The contact, witness and the rest are kept in the photo'))+'</small></label>'+
+    '<small>'+(has?t('每页一张 · 最多 '+MAXF+' 张','One per page · up to '+MAXF):t('每页一张；电话、见证人等都在照片里','One per page; the contact, witness and the rest are kept in the photo'))+'</small></label>'+
     '<p style="text-align:center;margin:0 0 8px"><label class="link" for="formGalIn" data-a="shotFor" data-id="'+esc(d.id)+'">'+t('从相册选','Choose from photos')+'</label></p>';
 }
 function renderItemList(){
@@ -1575,7 +1714,7 @@ function renderItemList(){
 function photoFieldHtml(){ return '<div id="photoBox"></div>'; }
 function renderPhotos(){
   const box = $('#photoBox'); if (!box || !S.form || !S.form.photos) return;
-  const ph = S.form.photos, full = ph.length >= MAXP, isForm = S.form.form==='donation';
+  const isForm = S.form.form==='donation', cap = isForm ? MAXF : MAXP, ph = S.form.photos, full = ph.length >= cap;
   if (ph.length && box.classList.contains('need')) { box.classList.remove('need'); showFormErr(''); }
   let h = '';
   if (!ph.length && !S.picking) h += '<div class="tiles-empty">'+icon('camera',28)+'<span>'+t('还没有照片','No photos yet')+'</span></div>';
@@ -1594,7 +1733,7 @@ function renderPhotos(){
     '<label class="btn2'+(full?' off':'')+'"'+(full?'':' for="camIn"')+'>'+icon('camera',20)+t('拍照','Camera')+'</label>'+
     '<label class="btn2'+(full?' off':'')+'"'+(full?'':' for="galIn"')+'>'+icon('image',20)+t('相册','Photos')+'</label></div>'+
     '<p class="sub" style="margin-bottom:16px">'+(isForm ? t('只有负责人看得到。','Only leads can see this.') : full ? t('最多 5 张','Up to 5 photos') :
-      ph.length > 1 ? t('点照片设为封面','Tap a photo to make it the cover') : ph.length ? t('第一张是封面','The first photo is the cover') : t('拍下供品本身，至少一张','Take at least one photo of the item itself'))+' · '+ph.length+' / '+MAXP+'</p>';
+      ph.length > 1 ? t('点照片设为封面','Tap a photo to make it the cover') : ph.length ? t('第一张是封面','The first photo is the cover') : t('拍下供品本身，至少一张','Take at least one photo of the item itself'))+' · '+ph.length+' / '+cap+'</p>';
   box.innerHTML = h;
 }
 function renderCodeBox(){
@@ -1635,12 +1774,12 @@ function renderCodeBox(){
 function openItemForm(id, donationId){
   const it = id ? itemById(id) : null;
   S.form = it ? { form:'piece', id:it.id, ref:it.ref, donationId:it.donationId, name:it.name, typeCode:it.type, matCode:it.material,
-                  value:(it.value==null?'':it.value), receipt:it.receipt, certificate:it.certificate,
+                  value:(it.value==null?'':it.value), weight:(it.weight==null?'':it.weight), receipt:it.receipt, certificate:it.certificate,
                   placeId:(placeById(it.placeId)?it.placeId:NO_PLACE), notes:it.notes, photos:it.photos.map(function(x){return {id:x};}),
                   // receipt / certificate photos: leads see and change them; a collector's same-day edit leaves them alone
                   docsKnown: isLead(), docs:{ receipt:(it.receiptPhotos||[]).map(function(x){return {id:x, pdf:(it.docPdfs||[]).indexOf(x)>=0};}),
                                                certificate:(it.certPhotos||[]).map(function(x){return {id:x, pdf:(it.docPdfs||[]).indexOf(x)>=0};}) } }
-              : { form:'piece', id:'', donationId:donationId, name:'', typeCode:'', matCode:'', value:'', receipt:'', certificate:'',
+              : { form:'piece', id:'', donationId:donationId, name:'', typeCode:'', matCode:'', value:'', weight:'', receipt:'', certificate:'',
                   placeId:NO_PLACE, notes:'', photos:[], docsKnown:true, docs:{receipt:[], certificate:[]} };
 }
 function openDonationForm(id, way){
@@ -1757,7 +1896,7 @@ function openCodeModal(kind){
     '<div class="field">'+lbl(t('名称','Name'),'req')+'<input class="in" id="cName" maxlength="60" placeholder="'+(kind==='Type'?'脚链 Anklet':'孔雀石 Malachite')+'"></div>'+
     '<div class="field">'+lbl(t('代码（两个英文字母）','Code (2 letters)'),'req')+'<input class="in mono" id="cCode" maxlength="2" autocapitalize="characters" placeholder="'+(kind==='Type'?'AK':'MC')+'"></div>'+
     '<div class="field">'+lbl(t('品名里会出现的字','Words to spot in descriptions'),'opt')+'<input class="in" id="cKw" maxlength="300" placeholder="'+(kind==='Type'?'anklet, 脚链':'malachite, 孔雀石')+'"></div>'+
-    (!isLead() ? '<p class="sub" style="margin-bottom:12px">'+t('负责人会看一看对不对。','A lead will check it.')+'</p>' : '')+
+    '<p class="sub" style="margin-bottom:12px">'+t('加了马上可以用。名称请写中文和英文。','Ready to use straight away. Write the name in Chinese and English.')+'</p>'+
     '<p class="err-text" id="cErr" hidden></p>'+
     '<button class="btn" data-a="codeSave">'+t('保存','Save')+'</button><button class="btn-out" style="margin-top:10px" data-a="mClose">'+t('取消','Cancel')+'</button></div>');
   const n = $('#cName'); if (n) n.focus();
@@ -1810,7 +1949,7 @@ function uploadPending(f){
   })).then(function(){ if (firstErr) throw firstErr; });
 }
 function photoIds(f){ return (f.photos||[]).map(function(e){ return e.id; }); }
-const MAX_DOCS = 3;
+const MAX_DOCS = 5;
 function docIds(f, k){ return f.docsKnown && f[k]==='Yes' ? ((f.docs && f.docs[k]) || []).map(function(e){ return e.id; }) : []; }
 /** Under 购买单据 / 证书: once 有 is chosen, an optional button to photograph the paper. */
 function docBoxHtml(k){
@@ -1901,21 +2040,53 @@ function submitItem(){
   if (!f.id && !f.matCode) return formProblem(errMsg('MATERIAL_REQUIRED'));
   const v = String(f.value==null?'':f.value).replace(/[,\s$]/g,'');
   if (v!=='' && (isNaN(Number(v)) || Number(v)<0)) return formProblem(errMsg('VALUE_INVALID'));
+  const w = String(f.weight==null?'':f.weight).replace(/[,\sgG克]/g,'');
+  if (w!=='' && (isNaN(Number(w)) || Number(w)<=0)) return formProblem(errMsg('WEIGHT_INVALID'));
   if (S.picking) return formProblem(t('照片还在处理，请稍等。','Photos are still being prepared. One moment.'));
   if (!f.photos || !f.photos.length) { showFormErr(errMsg('PHOTO_REQUIRED')); const pb = $('#photoBox'); if (pb) { pb.classList.add('need'); if (pb.scrollIntoView) pb.scrollIntoView({block:'center'}); } return; }
+  // 有单据／证书 but no photo of it: say so once; a second tap saves anyway
+  const noDoc = f.docsKnown ? ['receipt','certificate'].filter(function(k){ return f[k]==='Yes' && !(f.docs[k]||[]).length; }) : [];
+  if (noDoc.length && !f.docWarned) {
+    f.docWarned = true;
+    const what = noDoc.map(function(k){ return k==='receipt' ? t('单据','receipt') : t('证书','certificate'); }).join(t('和',' and '));
+    return formProblem(t('选了有'+what+'，但还没拍照。请在上面按「拍照」补上；'+(isLead()?'':'保存后只有负责人能补拍。')+'要先保存，再按一次保存。',
+                         'You chose a '+what+' but haven\'t photographed it. Tap "Photo" above to add it'+(isLead()?'':' (after saving, only leads can add it)')+'. To save anyway, tap Save again.'));
+  }
   runSave(submitItem, function(f){
     return api('saveItem', S.token, { id:f.id, donationId:f.donationId, name:f.name, type:f.typeCode, material:f.matCode,
-      value:f.value, receipt:f.receipt, certificate:f.certificate,
+      value:f.value, weight:f.weight, receipt:f.receipt, certificate:f.certificate,
       placeId:f.placeId || '', unplaced:!f.placeId, notes:f.notes, photoIds:photoIds(f), reqId:f.reqId,
       receiptPhotoIds: f.docsKnown ? docIds(f, 'receipt') : undefined, certPhotoIds: f.docsKnown ? docIds(f, 'certificate') : undefined });
   }, function(saved, f){
     upsert(S.items, saved); S.items.sort(byRef); saveCache();
+    if (!f.id) S.lastPiece[saved.donationId] = saved.id;
     // Keep what a collector typed for this session's printed form (the server won't send values back to them)
     if (!f.id) { const ty = S.typed[saved.donationId] = S.typed[saved.donationId] || {}; (ty.values = ty.values || {})[saved.id] = f.value; }
     S.form = null;
     if (f.id) back();
     else go('saved', {id:saved.id}, {replace:true});
   }, f.id ? function(saved){ return saved.ref; } : null);
+}
+function refreshHandCount(){
+  const H = S.form, list = S.items.filter(function(i){ return !i.holder && canHandleItem(i); });
+  const n = list.filter(function(i){ return H.sel[i.id]; }).length;
+  const b = $('#saveBtn'); if (b) b.textContent = t('确认交接 '+n+' 件','Hand over '+n+' item'+(n===1?'':'s'));
+  const a = document.querySelector('[data-a="handAll"]'); if (a) a.textContent = n===list.length ? t('全部不选','Clear all') : t('全选','Select all');
+  const c = document.querySelector('#handManyEl .lbl'); if (c) c.textContent = t('选择供品','Choose the items')+' · '+n+' / '+list.length;
+  showFormErr('');
+}
+function submitHandMany(){
+  const H = S.form;
+  const ids = S.items.filter(function(i){ return H.sel[i.id] && !i.holder && canHandleItem(i); }).map(function(i){ return i.id; });
+  if (!ids.length) return formProblem(errMsg('NOTHING_CHOSEN'));
+  if (!String(H.toName).trim()) return formProblem(errMsg('HANDOVER_NAME_REQUIRED'));
+  if (!H.ok1 || !H.ok2) return formProblem(t('交接前请确认上面两项。','Please confirm both points above first.'));
+  runSave(submitHandMany, function(f){
+    return api('handOverMany', S.token, ids, { toName:f.toName, date:f.date, notes:t('已挂供养牌；原始单据、证书留在寺里','Tags on; original receipts and certificates kept at the monastery'), reqId:f.reqId });
+  }, function(saved){
+    (saved||[]).forEach(function(it){ upsert(S.items, it); }); S.items.sort(byRef); saveCache();
+    S.form = null; back();
+  }, function(saved){ return t('已交接 '+(saved||[]).length+' 件','Handed over '+(saved||[]).length+' item'+((saved||[]).length===1?'':'s')); });
 }
 function submitDonation(){
   const f = S.form, d0 = f.id ? donById(f.id) : null;
@@ -1999,6 +2170,41 @@ document.addEventListener('click', function(e){
       else if (FORM_VIEWS.indexOf(S.view) >= 0) S.form = null;
       back(); break;
     case 'menu': openMenu(); break;
+    case 'copyLast': {
+      const f = S.form, last = f && lastPieceOf(f.donationId); if (!last) break;
+      f.typeCode = last.type; f.matCode = last.material; f.typeCodeManual = true; f.matCodeManual = true;
+      f.receipt = last.receipt; f.certificate = last.certificate; f.placeId = placeById(last.placeId) ? last.placeId : NO_PLACE;
+      render(); toast(t('已复制上一件：'+last.ref, 'Copied from '+last.ref));
+      break;
+    }
+    case 'printTags': {
+      const did = el.getAttribute('data-did');
+      go('printTags', did ? {did:did} : el.getAttribute('data-all') ? {ids: tagListFor({all:true}).map(function(i){ return i.id; })} : {ids:[id]});
+      break;
+    }
+    case 'doPrintTags': {
+      const ids = tagListFor(S.params).map(function(i){ return i.id; });
+      try { setPageSize(); window.print(); } catch (err) { toast(t('这台设备不能打印。','This device can\'t print.'), true); break; }
+      api('markTagsPrinted', S.token, ids).then(function(out){ (out||[]).forEach(function(it){ upsert(S.items, it); }); S.items.sort(byRef); saveCache(); })
+        .catch(function(){});
+      break;
+    }
+    case 'openHandMany': {
+      const did = el.getAttribute('data-did');
+      const sel = {};
+      if (did) piecesOf(did).forEach(function(i){ if (!i.holder) sel[i.id] = true; });
+      S.form = { form:'handmany', sel: sel, toName: '本闻法师', date: todayIso(), ok1: false, ok2: false };
+      go('handMany', {});
+      break;
+    }
+    case 'handAll': {
+      const H = S.form, list = S.items.filter(function(i){ return !i.holder && canHandleItem(i); });
+      if (!H || H.form!=='handmany') break;
+      const all = list.every(function(i){ return H.sel[i.id]; });
+      H.sel = {}; if (!all) list.forEach(function(i){ H.sel[i.id] = true; });
+      render(); break;
+    }
+    case 'openDocMiss': go('docMiss', {}); break;
     case 'openPrayer': {
       // From a donation's last step, the donor's own name goes in; an anonymous donor's stays blank
       const d = id ? donById(id) : null;
@@ -2172,6 +2378,12 @@ document.addEventListener('change', function(e){
   if (tg.id==='docIn' || tg.id==='docFileIn') return onDocPicked(e);
   if (tg.id==='formCamIn' || tg.id==='formGalIn') return onFormShot(e);
   if (tg.id==='retCamIn' || tg.id==='retGalIn') return onRetShot(e);
+  if (S.form && S.form.form==='handmany') {
+    const hid = tg.getAttribute && tg.getAttribute('data-hsel');
+    if (hid) { if (tg.checked) S.form.sel[hid] = true; else delete S.form.sel[hid]; refreshHandCount(); return; }
+    if (tg.id==='hmOk1') { S.form.ok1 = tg.checked; showFormErr(''); return; }
+    if (tg.id==='hmOk2') { S.form.ok2 = tg.checked; showFormErr(''); return; }
+  }
   const kind = tg.getAttribute && tg.getAttribute('data-code');
   if (kind && S.form) {
     const k = CODE_KEY[kind];
@@ -2191,6 +2403,7 @@ document.addEventListener('submit', function(e){
   if (id==='placeFormEl') return submitPlace();
   if (id==='donationFormEl') return submitDonation();
   if (id==='handFormEl') return submitHand();
+  if (id==='handManyEl') return submitHandMany();
   if (id==='returnFormEl') return submitReturn();
 });
 function pinOk(a, b){
