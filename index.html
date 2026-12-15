@@ -146,6 +146,25 @@
   .chip.on{background:var(--green-bg);border-color:var(--green);color:var(--green);font-weight:700}
   .chip.warn{border-color:var(--danger-line);color:var(--danger)}
   .chip.warn.on{background:var(--danger-bg)}
+  /* list filters, groups and status badges */
+  .fbar{display:flex;gap:8px;padding:12px 16px 4px}
+  .fbtn{flex:1;min-width:0;border:1px solid var(--in-line);background:var(--card);border-radius:12px;padding:9px 6px;font:inherit;color:var(--ink);display:flex;justify-content:center;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
+  .fbtn.on{background:var(--green-bg);border-color:var(--green);color:var(--green);font-weight:700}
+  .actives{display:flex;gap:8px;flex-wrap:wrap;padding:8px 16px 0}
+  .achip{background:var(--green-bg);color:var(--green);border:1px solid var(--green);border-radius:999px;padding:4px 12px;font:inherit;font-weight:600;cursor:pointer}
+  .lcount{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px 6px;color:var(--muted)}
+  .ghead{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:12px 16px;font:inherit;font-weight:700;color:var(--green);background:var(--card);border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer}
+  .ghead.open,.ghead.day{background:var(--cream)}
+  .ghead .n{color:var(--muted);font-weight:400;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .ghead.day{cursor:default}
+  .st{display:inline-block;border-radius:999px;padding:1px 10px;font-weight:600}
+  .st.ok{background:var(--green-bg);color:var(--green)}.st.bad{background:var(--danger-bg);color:var(--danger)}.st.ph{background:#efe3c9;color:#6f5220}
+  .fopt{display:flex;align-items:center;gap:12px;width:100%;padding:12px 4px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+  .fopt .bx{width:24px;height:24px;border:2px solid var(--in-line);border-radius:6px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
+  .fopt .bx.round{border-radius:50%}
+  .fopt.on .bx{background:var(--green);border-color:var(--green)}
+  .fopt .n{margin-left:auto;color:var(--muted)}
+  .fsheet{max-height:58vh;overflow:auto;margin:0 -4px}
 
   .tabs{position:fixed;bottom:0;left:0;right:0;z-index:10;background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(8px + env(safe-area-inset-bottom))}
   .tabs-inner{max-width:560px;margin:0 auto;display:flex;width:100%;justify-content:space-around}
@@ -452,7 +471,7 @@ function icon(n, size){ return '<svg class="i" viewBox="0 0 24 24" fill="none" s
 
 /* ───────── State ───────── */
 const S = { phone:null, user:null, items:[], places:[], donations:[], codes:[], team:[], view:'loading', params:{}, stack:[],
-            typeFilter:'', search:'', donFilter:'', form:null, itemDraft:null, photoCache:{}, photoPending:{}, sg:null, sigCache:{}, sigLoading:{},
+            typeFilter:'', search:'', donFilter:'', f:{types:[], places:[], status:''}, fDraft:null, openTypes:{}, donSearch:'', openMonths:{}, form:null, itemDraft:null, photoCache:{}, photoPending:{}, sg:null, sigCache:{}, sigLoading:{},
             gIdx:0, galPhotos:[], picking:false, pendingPhone:'', pendingName:'', pendingPin:'', token:null, saving:false, typed:{}, formShot:null, lastPiece:{} };
 const MAXP = 5;   // photos per piece / place / return slip
 const MAXF = 20;  // photos of the signed paper form(s): one per page
@@ -865,6 +884,7 @@ function render(){
   else { tabs.hidden = false; tabs.innerHTML = tabsHtml(TAB_OF[v]); }
   m.innerHTML = (VIEWS[v] || VIEWS.home)();
   if (v==='items') renderItemList();
+  if (v==='donations') renderDonList();
   if (v==='itemForm' || v==='placeForm' || v==='donationForm') renderPhotos();
   if (v==='itemForm') renderCodeBox();
   if (v==='sign') initSigPad();
@@ -1048,12 +1068,15 @@ function bars(rows){
     return '<div class="bar"><span class="n">'+esc(r[0])+'</span><span class="t"><i style="width:calc((100% - 100px) * '+(r[1]/max).toFixed(3)+')"></i><em>'+esc(r[2]!==undefined?r[2]:String(r[1]))+'</em></span></div>';
   }).join('')+'</div>';
 }
-function donRow(d){
-  const n = piecesOf(d.id).length;
-  return '<button class="row" data-a="openDonation" data-id="'+esc(d.id)+'"><div class="txt">'+
-    '<p class="name">'+esc(donName(d))+(d.anonymous ? '<span class="tag">'+t('不具名','Anonymous')+'</span>' : '')+
-    (missingPhoto(d) ? '<span class="tag red">'+t('未签名','Not signed')+'</span>' : d.signed ? '<span class="tag">✍ '+t('已签名','Signed')+'</span>' : '')+'</p>'+
-    '<p class="meta">'+esc(d.date)+' · '+pieceCount(n)+(wayLabel(d.formMode)?' · '+wayLabel(d.formMode):'')+(isLead()&&d.createdBy?' · '+esc(d.createdBy):'')+'</p></div>'+
+function donRow(d, noDate){
+  const its = piecesOf(d.id), first = its[0];
+  const st = d.signed ? '<span class="st ok">✍ '+t('手机签名','Signed on phone')+'</span>'
+           : d.formCount ? '<span class="st ph">📷 '+t('表格已拍','Form photographed')+'</span>'
+           : '<span class="st bad">'+t('未签名 · 去完成 ›','Not signed · finish ›')+'</span>';
+  const meta = [noDate ? '' : esc(d.date), pieceCount(its.length), d.receivedBy ? t('接收 ','Rcvd ')+esc(d.receivedBy) : '', isLead() && d.createdBy ? t('登记 ','By ')+esc(d.createdBy) : ''].filter(Boolean).join(' · ');
+  return '<button class="row" data-a="openDonation" data-id="'+esc(d.id)+'">'+(first ? photoTag(first.photos[0],200,'thumb') : '<div class="thumb"></div>')+'<div class="txt">'+
+    '<p class="name">'+esc(donName(d))+(d.anonymous ? '<span class="tag">'+t('不具名','Anonymous')+'</span>' : '')+(stuMissing(d) ? '<span class="tag">'+t('缺学员编号','No student ID')+'</span>' : '')+'</p>'+
+    '<p class="meta">'+meta+'</p><p style="margin:3px 0 0">'+st+'</p></div>'+
     '<span class="chev">'+icon('chev',20)+'</span></button>';
 }
 function itemRow(it){
@@ -1417,17 +1440,22 @@ const VIEWS = {
   },
 
   items: function(){
-    const used = uniq(S.items.map(function(i){return i.type;}));
-    const nNone = S.items.filter(function(i){ return !placeById(i.placeId); }).length;
-    if (S.typeFilter===NONE_FILTER ? !nNone : S.typeFilter===RET_FILTER ? !(S.retItems||[]).length : (S.typeFilter && used.indexOf(S.typeFilter)<0)) S.typeFilter='';
+    const F = S.f;
+    // drop filters that no longer match anything
+    F.types = F.types.filter(function(c){ return S.items.some(function(i){ return i.type===c; }); });
+    F.places = F.places.filter(function(p){ return p===NONE_FILTER || placeById(p); });
+    if (F.status==='ret' && !(S.retItems||[]).length) F.status = '';
+    const fb = function(k, label, n){ return '<button class="fbtn'+(n?' on':'')+'" data-a="openFilter" data-v="'+k+'">'+label+(n?' · '+n:'')+' ▾</button>'; };
+    const act = [];
+    F.types.forEach(function(c){ act.push(['types', c, codeName('Type', c)]); });
+    F.places.forEach(function(p){ act.push(['places', p, p===NONE_FILTER ? t('未定存放处','No storage') : placeLabel(placeById(p))]); });
+    if (F.status) act.push(['status', F.status, statusLabel(F.status)]);
     return topBar(t('供品','Items'), {back:false, k: pieceCount(S.items.length)})+
       '<div class="pad" style="padding-bottom:0"><label class="search">'+icon('search',20)+
       '<input id="searchIn" type="search" placeholder="'+t('搜索物件编号、品名或供养者','Search ref. no., item or donor')+'" value="'+esc(S.search)+'" autocomplete="off"></label></div>'+
-      '<div class="chips"><button class="chip'+(S.typeFilter?'':' on')+'" data-a="typeFilter" data-v="">'+t('全部','All')+'</button>'+
-      (nNone ? '<button class="chip warn'+(S.typeFilter===NONE_FILTER?' on':'')+'" data-a="typeFilter" data-v="'+NONE_FILTER+'">'+t('未定存放处','No storage')+' ('+nNone+')</button>' : '')+
-      used.map(function(c){ return '<button class="chip'+(S.typeFilter===c?' on':'')+'" data-a="typeFilter" data-v="'+esc(c)+'">'+esc(codeName('Type', c))+'</button>'; }).join('')+
-      ((S.retItems||[]).length ? '<button class="chip warn'+(S.typeFilter===RET_FILTER?' on':'')+'" data-a="typeFilter" data-v="'+RET_FILTER+'">'+t('已退还','Returned')+' ('+S.retItems.length+')</button>' : '')+
-      '</div><div id="itemList"></div>';
+      '<div class="fbar">'+fb('types', t('类型','Type'), F.types.length)+fb('places', t('存放处','Storage'), F.places.length)+fb('status', t('状态','Status'), F.status?1:0)+'</div>'+
+      (act.length ? '<div class="actives">'+act.map(function(a){ return '<button class="achip" data-a="fRemove" data-k="'+a[0]+'" data-v="'+esc(a[1])+'">'+esc(a[2])+' ✕</button>'; }).join('')+'</div>' : '')+
+      '<div id="itemList"></div>';
   },
 
   item: function(){
@@ -1485,14 +1513,15 @@ const VIEWS = {
     if (S.donFilter==='miss' && !miss) S.donFilter = '';
     const stuN = S.donations.filter(stuMissing).length;
     if (S.donFilter==='stu' && !stuN) S.donFilter = '';
-    const list = S.donFilter==='miss' ? S.donations.filter(missingPhoto) : S.donFilter==='stu' ? S.donations.filter(stuMissing) : S.donations;
-    let html = topBar(isLead()?t('供养记录','Records'):t('我的登记','My records'), {back:false, k: isLead()?'':t('只看到自己登记的','Only what you recorded')})+
-      '<div class="pad" style="padding-bottom:4px"><button class="btn" data-a="startDonation">＋ '+t('登记一份供养','Record a donation')+'</button></div>';
+    const nItems = S.donations.reduce(function(s, d){ return s + piecesOf(d.id).length; }, 0);
+    let html = topBar(isLead()?t('供养记录','Records'):t('我的登记','My records'), {back:false, k: isLead() ? t(S.donations.length+' 份 · '+nItems+' 件', S.donations.length+' records · '+nItems+' items') : t('只看到自己登记的','Only what you recorded')})+
+      '<div class="pad" style="padding-bottom:0"><button class="btn" style="margin-bottom:12px" data-a="startDonation">＋ '+t('登记一份供养','Record a donation')+'</button>'+
+      (S.donations.length ? '<label class="search">'+icon('search',20)+'<input id="donSearchIn" type="search" placeholder="'+t('搜索供养者、物件编号或接收人','Search donor, ref. no. or receiver')+'" value="'+esc(S.donSearch)+'" autocomplete="off"></label>' : '')+'</div>';
     if (miss || stuN) html += '<div class="chips"><button class="chip'+(S.donFilter?'':' on')+'" data-a="donFilter" data-v="">'+t('全部','All')+'</button>'+
       (miss ? '<button class="chip warn'+(S.donFilter==='miss'?' on':'')+'" data-a="donFilter" data-v="miss">'+t('未签名／缺照片','Not signed / no photo')+' ('+miss+')</button>' : '')+
       (stuN ? '<button class="chip warn'+(S.donFilter==='stu'?' on':'')+'" data-a="donFilter" data-v="stu">'+t('缺学员编号','No student ID')+' ('+stuN+')</button>' : '')+'</div>';
     if (!S.donations.length) return html + '<div class="empty">'+t('还没有供养记录。收到表格后，从这里开始。','No records yet. Start here when a form comes in.')+'</div>';
-    return html + list.map(donRow).join('');
+    return html + '<div id="donList" style="margin-top:8px"></div>';
   },
 
   donation: function(){
@@ -1909,22 +1938,130 @@ function shootHtml(d, has){
     '<small>'+(has?t('每页一张 · 最多 '+MAXF+' 张','One per page · up to '+MAXF):t('每页一张；电话、见证人等都在照片里','One per page; the contact, witness and the rest are kept in the photo'))+'</small></label>'+
     '<p style="text-align:center;margin:0 0 8px"><label class="link" for="formGalIn" data-a="shotFor" data-id="'+esc(d.id)+'">'+t('从相册选','Choose from photos')+'</label></p>';
 }
-function renderItemList(){
-  const box = $('#itemList'); if (!box) return;
-  const q = S.search.trim().toLowerCase();
-  const list = (S.typeFilter===RET_FILTER ? (S.retItems||[]) : S.items).filter(function(it){
-    const p = placeById(it.placeId);
-    if (S.typeFilter===RET_FILTER) { /* all returned */ }
-    else if (S.typeFilter===NONE_FILTER) { if (p) return false; }
-    else if (S.typeFilter && it.type!==S.typeFilter) return false;
+const ITEM_STATUS = ['nohand','notag','nodoc','ret'];
+// Up to this many, lists simply show everything; bigger lists fold into groups.
+let ITEM_OPEN_MAX = 15, DON_OPEN_MAX = 30;
+function statusLabel(k){
+  return k==='nohand' ? t('还没交接','Not handed over') : k==='notag' ? t('供养牌还没做','No tag yet') : k==='nodoc' ? t('缺单据／证书照片','Missing receipt / cert. photo') : k==='ret' ? t('已退还','Returned') : '';
+}
+// Items that pass the filters (fl = filters; skip = one filter kind to ignore, for the counts in its own picker)
+function filterItems(fl, skip, q){
+  const src = fl.status==='ret' && skip!=='status' ? (S.retItems||[]) : S.items;
+  return src.filter(function(it){
+    if (skip!=='types' && fl.types.length && fl.types.indexOf(it.type) < 0) return false;
+    if (skip!=='places' && fl.places.length && fl.places.indexOf(placeById(it.placeId) ? it.placeId : NONE_FILTER) < 0) return false;
+    if (skip!=='status') {
+      if (fl.status==='nohand' && it.holder) return false;
+      if (fl.status==='notag' && it.tagPrinted) return false;
+      if (fl.status==='nodoc' && !docMissing(it)) return false;
+    }
     if (!q) return true;
-    const d = donById(it.donationId);
+    const d = donById(it.donationId), p = placeById(it.placeId);
     return [it.ref, it.name, it.notes, codeName('Type',it.type), codeName('Material',it.material), placeLabel(p), it.holder,
             d && d.donor].join(' ').toLowerCase().indexOf(q) >= 0;
   });
-  if (!S.items.length) box.innerHTML = '<div class="empty">'+t('还没有供品。从首页登记一份供养开始。','No items yet. Record a donation from Home to start.')+'</div>';
-  else if (!list.length) box.innerHTML = '<div class="empty">'+t('找不到','No matching items')+'</div>';
-  else box.innerHTML = list.map(itemRow).join('');
+}
+function renderItemList(){
+  const box = $('#itemList'); if (!box) return;
+  const F = S.f, q = S.search.trim().toLowerCase();
+  const filtering = !!(q || F.types.length || F.places.length || F.status);
+  const list = filterItems(F, '', q);
+  if (!S.items.length && !(S.retItems||[]).length) { box.innerHTML = '<div class="empty">'+t('还没有供品。从首页登记一份供养开始。','No items yet. Record a donation from Home to start.')+'</div>'; return; }
+  // group by type, biggest first
+  const groups = {}, order = [];
+  list.forEach(function(it){ if (!groups[it.type]) { groups[it.type] = []; order.push(it.type); } groups[it.type].push(it); });
+  order.sort(function(a,b){ return groups[b].length - groups[a].length || codeName('Type',a).localeCompare(codeName('Type',b)); });
+  // small lists (or a search / filter) show everything; bigger ones start folded, like a table of contents
+  const autoOpen = filtering || S.items.length <= ITEM_OPEN_MAX;
+  const allOpen = autoOpen || order.every(function(c){ return S.openTypes[c]; });
+  let h = '<div class="lcount"><span>'+(filtering ? t('找到 '+list.length+' 件','Found '+list.length) : t('全部 '+list.length+' 件 · 按类型','All '+list.length+' · by type'))+'</span>'+
+    (filtering ? (F.types.length || F.places.length || F.status ? '<button class="link" data-a="fClearAll">'+t('清除筛选','Clear filters')+'</button>' : '')
+               : (autoOpen ? '' : '<button class="link" data-a="typesAll">'+(allOpen ? t('全部收起','Fold all') : t('全部展开','Open all'))+'</button>'))+'</div>';
+  if (!list.length) { box.innerHTML = h + '<div class="empty">'+t('找不到','No matching items')+'</div>'; return; }
+  let shown = 0;
+  order.forEach(function(c){
+    const g = groups[c], open = autoOpen || S.openTypes[c];
+    h += '<button class="ghead'+(open?' open':'')+'" data-a="typeToggle" data-v="'+esc(c)+'">'+esc(codeName('Type', c))+'<span class="n">'+pieceCount(g.length)+' '+icon(open?'down':'chev',18)+'</span></button>';
+    if (open) {
+      const room = Math.max(0, 400 - shown), part = g.slice(0, room);
+      h += part.map(itemRow).join(''); shown += part.length;
+      if (part.length < g.length) h += '<div class="empty" style="padding:12px">'+t('还有 '+(g.length-part.length)+' 件 · 请用搜索或筛选','And '+(g.length-part.length)+' more · use search or a filter')+'</div>';
+    }
+  });
+  box.innerHTML = h;
+}
+// Records: the last 7 days by day (open), older ones by month (folded); a search or filter looks through everything.
+function renderDonList(){
+  const box = $('#donList'); if (!box) return;
+  const q = S.donSearch.trim().toLowerCase();
+  let list = S.donFilter==='miss' ? S.donations.filter(missingPhoto) : S.donFilter==='stu' ? S.donations.filter(stuMissing) : S.donations;
+  if (q) list = list.filter(function(d){
+    const its = piecesOf(d.id);
+    return [d.nameHidden ? '' : d.donor, d.receivedBy, d.createdBy, d.witness, d.studentId, d.date].concat(its.map(function(i){ return i.ref+' '+i.name; })).join(' ').toLowerCase().indexOf(q) >= 0;
+  });
+  if (!list.length) { box.innerHTML = '<div class="empty">'+t('找不到','No matching records')+'</div>'; return; }
+  list = list.slice().sort(function(a, b){ return (b.dateIso||'').localeCompare(a.dateIso||''); });
+  const today = todayIso(), wk = new Date(Date.parse(today+'T00:00:00Z') - 6*86400000).toISOString().slice(0,10);
+  const yest = new Date(Date.parse(today+'T00:00:00Z') - 86400000).toISOString().slice(0,10);
+  const byAll = !!(q || S.donFilter);
+  const groups = [], gi = {};
+  list.forEach(function(d){
+    const iso = d.dateIso || '';
+    const day = !byAll && (iso >= wk || S.donations.length <= DON_OPEN_MAX);
+    const key = day ? 'd'+iso : 'm'+iso.slice(0,7);
+    if (!gi[key]) { gi[key] = { key:key, day:day, iso:iso, list:[] }; groups.push(gi[key]); }
+    gi[key].list.push(d);
+  });
+  let h = byAll ? '<div class="lcount" style="padding-top:2px"><span>'+t('找到 '+list.length+' 份 · 所有月份一起找','Found '+list.length+' · across all months')+'</span></div>' : '';
+  groups.forEach(function(g){
+    const n = g.list.reduce(function(s, d){ return s + piecesOf(d.id).length; }, 0);
+    const cnt = t(g.list.length+' 份 · '+n+' 件', g.list.length+' rec. · '+n+' items');
+    if (g.day) {
+      const lab = g.iso===today ? t('今天','Today')+' · ' : g.iso===yest ? t('昨天','Yesterday')+' · ' : '';
+      h += '<div class="ghead day">'+lab+esc(g.list[0].date)+'<span class="n">'+cnt+'</span></div>'+g.list.map(function(d){ return donRow(d, true); }).join('');
+    } else {
+      const ym = g.iso.slice(0,7), open = byAll || S.openMonths[ym];
+      const lab = ym ? t(ym.slice(0,4)+' 年 '+Number(ym.slice(5,7))+' 月', ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(ym.slice(5,7))-1]+' '+ym.slice(0,4)) : '—';
+      h += '<button class="ghead'+(open?' open':'')+'" data-a="monthToggle" data-v="'+esc(ym)+'">'+lab+'<span class="n">'+cnt+' '+icon(open?'down':'chev',18)+'</span></button>';
+      if (open) h += g.list.map(function(d){ return donRow(d); }).join('');
+    }
+  });
+  box.innerHTML = h;
+}
+function openFilter(kind){
+  S.fDraft = { kind: kind, types: S.f.types.slice(), places: S.f.places.slice(), status: S.f.status };
+  renderFilterSheet();
+}
+function renderFilterSheet(){
+  const D = S.fDraft; if (!D) return;
+  const q = S.search.trim().toLowerCase();
+  const base = filterItems(D, D.kind, q);
+  let title, opts = [];
+  if (D.kind==='types') {
+    title = t('类型','Type');
+    const cnt = {}; base.forEach(function(i){ cnt[i.type] = (cnt[i.type]||0) + 1; });
+    uniq(S.items.map(function(i){ return i.type; })).sort(function(a,b){ return (cnt[b]||0)-(cnt[a]||0) || codeName('Type',a).localeCompare(codeName('Type',b)); })
+      .forEach(function(c){ opts.push([c, codeName('Type', c), cnt[c]||0, D.types.indexOf(c)>=0]); });
+  } else if (D.kind==='places') {
+    title = t('存放处','Storage');
+    const cnt = {}; base.forEach(function(i){ const k = placeById(i.placeId) ? i.placeId : NONE_FILTER; cnt[k] = (cnt[k]||0) + 1; });
+    if (cnt[NONE_FILTER] || D.places.indexOf(NONE_FILTER)>=0) opts.push([NONE_FILTER, t('未定存放处','No storage set'), cnt[NONE_FILTER]||0, D.places.indexOf(NONE_FILTER)>=0]);
+    S.places.forEach(function(p){ opts.push([p.id, placeLabel(p), cnt[p.id]||0, D.places.indexOf(p.id)>=0]); });
+  } else {
+    title = t('状态','Status');
+    ITEM_STATUS.forEach(function(k){
+      if (k==='ret' && !(S.retItems||[]).length) return;
+      const n = k==='ret' ? filterItems(Object.assign({}, D, {status:'ret'}), '', q).length
+              : base.filter(function(i){ return k==='nohand' ? !i.holder : k==='notag' ? !i.tagPrinted : docMissing(i); }).length;
+      opts.push([k, statusLabel(k), n, D.status===k]);
+    });
+  }
+  const n = filterItems(D, '', q).length, multi = D.kind!=='status';
+  modalShow('<p class="h2" style="margin:0 0 2px">'+title+'</p><p class="sub" style="margin:0 0 6px">'+(multi ? t('可以选几个','You can pick several') : t('选一个','Pick one'))+'</p>'+
+    '<div class="fsheet">'+(opts.length ? opts.map(function(o){
+      return '<button class="fopt'+(o[3]?' on':'')+'" data-a="fTog" data-v="'+esc(o[0])+'"><span class="bx'+(multi?'':' round')+'">'+(o[3]?icon('check',16):'')+'</span><span>'+esc(o[1])+'</span><span class="n">'+o[2]+'</span></button>';
+    }).join('') : '<p class="sub">'+t('还没有','None yet')+'</p>')+'</div>'+
+    '<div class="two" style="margin-top:14px"><button class="btn-out" data-a="fSheetClear">'+t('清除','Clear')+'</button><button class="btn" data-a="fApply">'+t('显示 '+n+' 件','Show '+n)+'</button></div>', 'sheet');
 }
 function photoFieldHtml(){ return '<div id="photoBox"></div>'; }
 function renderPhotos(){
@@ -2573,7 +2710,30 @@ document.addEventListener('click', function(e){
       openDonationForm(null, way); go('donationForm', {}, {replace:true}); break;
     }
     case 'moreToggle': S.form.more = !S.form.more; render(); break;
-    case 'typeFilter': S.typeFilter = el.getAttribute('data-v'); render(); break;
+    case 'openFilter': openFilter(el.getAttribute('data-v')); break;
+    case 'fTog': {
+      const D = S.fDraft, v = el.getAttribute('data-v'); if (!D) break;
+      if (D.kind==='status') D.status = D.status===v ? '' : v;
+      else { const a = D[D.kind], i = a.indexOf(v); if (i>=0) a.splice(i,1); else a.push(v); }
+      renderFilterSheet(); break;
+    }
+    case 'fSheetClear': { const D = S.fDraft; if (!D) break; if (D.kind==='status') D.status = ''; else D[D.kind] = []; renderFilterSheet(); break; }
+    case 'fApply': { const D = S.fDraft; if (D) S.f = { types: D.types, places: D.places, status: D.status }; S.fDraft = null; modalClose(); render(); break; }
+    case 'fRemove': {
+      const k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
+      if (k==='status') S.f.status = ''; else S.f[k] = S.f[k].filter(function(x){ return x!==v; });
+      render(); break;
+    }
+    case 'fClearAll': S.f = { types:[], places:[], status:'' }; render(); break;
+    case 'typeToggle': { if (S.search.trim() || S.f.types.length || S.f.places.length || S.f.status || S.items.length <= ITEM_OPEN_MAX) break;
+      const v = el.getAttribute('data-v'); S.openTypes[v] = !S.openTypes[v]; renderItemList(); break; }
+    case 'typesAll': {
+      const codes = uniq(S.items.map(function(i){ return i.type; }));
+      const all = codes.every(function(c){ return S.openTypes[c]; });
+      S.openTypes = {}; if (!all) codes.forEach(function(c){ S.openTypes[c] = true; });
+      renderItemList(); break;
+    }
+    case 'monthToggle': { if (S.donSearch.trim() || S.donFilter) break; const v = el.getAttribute('data-v'); S.openMonths[v] = !S.openMonths[v]; renderDonList(); break; }
     case 'donFilter': S.donFilter = el.getAttribute('data-v'); render(); break;
     case 'fixPhotos': {
       const miss = S.donations.filter(function(d){ return missingPhoto(d) && (isLead() || d.mine); });
@@ -2584,7 +2744,7 @@ document.addEventListener('click', function(e){
     case 'showUnplaced': {
       const un = movableItems().filter(function(i){ return !placeById(i.placeId); });
       if (S.places.length && un.length) { openMoveMany(un.map(function(i){ return i.id; })); break; }
-      S.typeFilter = NONE_FILTER; S.search = ''; go('items', {}, {tab:true}); break;
+      S.f = { types:[], places:[NONE_FILTER], status:'' }; S.search = ''; go('items', {}, {tab:true}); break;
     }
     case 'pickSignWay': {
       const v = el.getAttribute('data-v'), d = donById(id);
@@ -2749,6 +2909,7 @@ document.addEventListener('click', function(e){
 document.addEventListener('input', function(e){
   const tg = e.target;
   if (tg.id==='searchIn') { S.search = tg.value; renderItemList(); return; }
+  if (tg.id==='donSearchIn') { S.donSearch = tg.value; renderDonList(); return; }
   if (tg.classList && tg.classList.contains('pin')) { const v = tg.value.replace(/\D/g,'').slice(0,6); if (v !== tg.value) tg.value = v; return; }
   if (tg.id==='cName' && !S.codeTouched) {
     const letters = tg.value.replace(/[^A-Za-z]/g,'').toUpperCase().slice(0,2);
