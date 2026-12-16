@@ -72,6 +72,24 @@
   .tagbtn small{display:block;font-weight:400;font-size:16px;color:#dfe9e3;margin-top:2px}
   label.pick{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;line-height:1.4}
   label.pick input{width:24px;height:24px;flex:none;margin:2px 0 0;accent-color:var(--green)}
+  .tpopen{width:100%;margin:10px 0 12px}
+  .tprow{background:var(--card);border:1.5px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+  .tprow.on{border-color:var(--green);background:#EEF5F1}
+  .tphead{display:flex;align-items:flex-start;gap:4px}
+  .tpbox{flex:none;width:28px;height:28px;margin:14px 0 0 12px;border:2px solid #B9AE98;border-radius:7px;background:#fff;color:#fff;font-size:18px;font-weight:700;line-height:1;padding:0;cursor:pointer}
+  .tprow.on .tpbox{background:var(--green);border-color:var(--green)}
+  .tprow.part .tpbox{background:#fff;color:var(--green)}
+  .tpmain{flex:1;text-align:left;background:none;border:0;padding:12px 14px 10px 8px;font:inherit;font-size:16px;line-height:1.55;color:inherit;cursor:pointer}
+  .tpmain b{font-size:17px}
+  .tpsub{display:block;color:var(--muted);font-size:16px}
+  .tpchip{display:inline-block;border-radius:999px;padding:0 9px;font-size:16px}
+  .tpchip.c1{background:#E3EFE9;color:#1F4A3F}.tpchip.c2{background:#F3EADA;color:#6B5524}.tpchip.c3{background:#F8E3DF;color:#9C2F24}
+  .tpexp{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 14px 10px 52px;font:inherit;font-size:16px;font-weight:700;color:var(--green);cursor:pointer}
+  .tppc{display:flex;gap:10px;align-items:flex-start;padding:10px 14px 10px 52px;border-top:1px solid var(--line);font-size:16px;line-height:1.5;cursor:pointer}
+  .tppc input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--green)}
+  .tpbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1.5px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));max-width:var(--maxw,560px);margin:0 auto}
+  .tpbar .btn{margin:0;width:100%}.tpbar .btn[disabled]{opacity:.45}
+  .tpcount{display:flex;justify-content:space-between;font-size:16px;color:var(--muted);margin-bottom:8px}
   .tagprev{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
   /* 供养牌 layout, in tag millimetres (--u): 1mm when printed, scaled to the card width on screen */
   .tagbig{position:relative;width:100%;max-width:420px;aspect-ratio:45/25;background:center/100% 100% no-repeat;border-radius:4px;container-type:inline-size;--u:calc(100cqw / 45)}
@@ -1065,8 +1083,8 @@ document.addEventListener('touchend', function(e){
 /* ───────── Navigation ───────── */
 const TAB_OF = { home:'home', formWay:'home', donationForm:'home', itemForm:'home', saved:'home', finish:'home',
                  items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations', printBlank:'home', returnForm:'items', returnView:'items', printReturn:'items',
-                 places:'places', place:'places', placeForm:'places', team:'team', stats:'home', prayer:'home', printTags:'home', report:'home', handMany:'home', docMiss:'home', moveMany:'places', sign:'donations' };
-const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm','returnForm','handMany','moveMany'];
+                 places:'places', place:'places', placeForm:'places', team:'team', stats:'home', prayer:'home', printTags:'home', tagPick:'home', report:'home', handMany:'home', docMiss:'home', moveMany:'places', sign:'donations' };
+const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm','returnForm','handMany','moveMany','tagPick'];
 const OPEN_VIEWS = ['loading','login','register','pending','setpin','forgotSent'];
 function go(view, params, opts){
   opts = opts || {};
@@ -1120,7 +1138,7 @@ function signOut(){
   draftDel(); S.draftLoaded = false;
   if (S.token) api('logout', S.token).catch(function(){});
   LS.del('inv_token'); LS.del('inv_phone'); LS.del('inv_data');
-  S.token=null; S.phone=null; S.user=null; S.items=[]; S.retItems=[]; S.returns=[]; S.places=[]; S.donations=[]; S.codes=[]; S.team=[]; S.stack=[]; S.typed={};
+  S.tagPool=null; S.token=null; S.phone=null; S.user=null; S.items=[]; S.retItems=[]; S.returns=[]; S.places=[]; S.donations=[]; S.codes=[]; S.team=[]; S.stack=[]; S.typed={};
   S.view='login'; render();
 }
 
@@ -1128,7 +1146,7 @@ function signOut(){
 function render(){
   const v = S.view, m = $('#main');
   const tabs = $('#tabs');
-  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank' || v==='printReturn' || v==='prayer' || v==='printTags' || v==='sign') tabs.hidden = true;
+  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank' || v==='printReturn' || v==='prayer' || v==='printTags' || v==='tagPick' || v==='sign') tabs.hidden = true;
   else { tabs.hidden = false; tabs.innerHTML = tabsHtml(TAB_OF[v]); }
   m.innerHTML = (VIEWS[v] || VIEWS.home)();
   if (v==='items') renderItemList();
@@ -1172,8 +1190,74 @@ const TAG_ART = 'data:image/webp;base64,UklGRkQzAABXRUJQVlA4IDgzAADw6wCdASpYAk0B
 const TAG_SHEETS = { A5: { rows: 5, top: 11.5, w: 210, h: 148 }, A4: { rows: 11, top: 11, w: 210, h: 297 } };
 function tagSize(){ return LS.get('inv_tagsize') === 'A4' ? 'A4' : 'A5'; }
 function tagsPerPage(){ return 4 * TAG_SHEETS[tagSize()].rows; }
+// ── Picking several records (or single pieces) to print their 供养牌 together ──
+// tagPickList gives every record's pieces (names, refs, tag state only), so 收集义工 can print anyone's tags too.
+function tagItem(id){ return itemById(id) || (S.tagPool && S.tagPool.items[id]) || null; }
+function tagDon(did){ return donById(did) || (S.tagPool && S.tagPool.dons[did]) || null; }
+function setTagPool(list){
+  const P = { dons:{}, items:{}, list: list || [] };
+  P.list.forEach(function(d){ P.dons[d.id] = d; (d.items||[]).forEach(function(i){ P.items[i.id] = i; }); });
+  S.tagPool = P;
+}
+function applyTagOut(out){
+  (out||[]).forEach(function(it){
+    const p = S.tagPool && S.tagPool.items[it.id];
+    if (p) { p.tagPrinted = it.tagPrinted; p.tagMode = it.tagMode; }
+    if (!it.pickOnly) upsert(S.items, it);
+  });
+  S.items.sort(byRef); saveCache();
+}
+function tagState(items){
+  const left = items.filter(function(i){ return !i.tagPrinted; }).length;
+  if (left) return '<span class="tpchip c3">'+t(left+' 张还没做', left+' not done')+'</span>';
+  const w = items.filter(function(i){ return i.tagMode==='Write'; }).length;
+  return w===items.length ? '<span class="tpchip c2">✍ '+t('手写了','Handwritten')+'</span>'
+       : w ? '<span class="tpchip c1">✓ '+t('都做好了','All done')+'</span>' : '<span class="tpchip c1">✓ '+t('印好了','Printed')+'</span>';
+}
+function tagPickName(d){ return d.donor ? d.donor + (d.anonymous ? ' · '+t('不具名','anonymous') : '') : d.anonymous ? anonLabel() : t('供养记录','Record'); }
+function tagPickMatch(d, q){
+  if (!q) return true;
+  q = q.trim().toLowerCase();
+  return (d.donor||'').toLowerCase().indexOf(q) >= 0 || (d.items||[]).some(function(i){ return (i.ref||'').toLowerCase().indexOf(q) >= 0 || (i.name||'').toLowerCase().indexOf(q) >= 0; });
+}
+function tagPickSel(){
+  const F = S.form, ids = []; let dons = 0;
+  (S.tagPool ? S.tagPool.list : []).forEach(function(d){ let any = false; d.items.forEach(function(i){ if (F.sel[i.id]) { ids.push(i.id); any = true; } }); if (any) dons++; });
+  return { ids: ids, dons: dons };
+}
+function tagPickRow(d){
+  const F = S.form, n = d.items.length, k = d.items.filter(function(i){ return F.sel[i.id]; }).length, open = !!F.open[d.id];
+  let h = '<div class="tprow'+(k===n?' on':k?' on part':'')+'"><div class="tphead">'+
+    '<button type="button" class="tpbox" data-a="tpDon" data-id="'+esc(d.id)+'" aria-label="'+t('选这份','Select this record')+'">'+(k===n?'✓':k?'–':'')+'</button>'+
+    '<button type="button" class="tpmain" data-a="tpDon" data-id="'+esc(d.id)+'"><b>'+esc(tagPickName(d))+'</b> · '+esc(d.date)+'<br>'+
+      t(n+' 件',n+' item'+(n>1?'s':''))+' '+tagState(d.items)+(d.receivedBy?'<span class="tpsub">'+t('接收 ','Received by ')+esc(d.receivedBy)+'</span>':'')+'</button></div>';
+  if (n > 1) h += '<button type="button" class="tpexp" data-a="tpOpen" data-id="'+esc(d.id)+'">'+
+    (open ? t('收起 ▴','Close ▴') : (k && k<n ? t('选了 '+k+' / '+n+' 件 · 改 ▾','Picked '+k+' of '+n+' · change ▾') : t('只选几件 ▾','Pick some pieces ▾')))+'</button>';
+  if (open) h += d.items.map(function(i){
+    return '<label class="tppc"><input type="checkbox" data-tsel="'+esc(i.id)+'"'+(F.sel[i.id]?' checked':'')+'><span><b class="mono">'+esc(i.ref)+'</b> '+esc(i.name)+' '+tagState([i])+'</span></label>';
+  }).join('');
+  return h + '</div>';
+}
+function tagPickListHtml(){
+  const F = S.form, all = S.tagPool.list.filter(function(d){ return tagPickMatch(d, F.q); });
+  if (!all.length) return '<div class="empty">'+(F.q ? t('找不到。','Nothing found.') : t('还没有供品。','No items yet.'))+'</div>';
+  const shown = all.slice(0, F.q ? 200 : F.limit);
+  return shown.map(tagPickRow).join('') + (all.length > shown.length ? '<button type="button" class="btn2" style="width:100%" data-a="tpMore">'+t('再显示 '+Math.min(40, all.length-shown.length)+' 份','Show '+Math.min(40, all.length-shown.length)+' more')+'</button>' : '');
+}
+function tagPickBarHtml(){
+  const s = tagPickSel(), pages = Math.ceil(s.ids.length / tagsPerPage());
+  return '<div class="tpcount"><span>'+t('选了 '+s.dons+' 份 · '+s.ids.length+' 张', s.dons+' record'+(s.dons===1?'':'s')+' · '+s.ids.length+' tag'+(s.ids.length===1?'':'s'))+'</span>'+
+    (s.ids.length ? '<span>'+tagSize()+' · '+t(pages+' 页', pages+' page'+(pages>1?'s':''))+'</span>' : '')+'</div>'+
+    '<button type="button" class="btn" data-a="tpNext"'+(s.ids.length?'':' disabled')+'>'+t('下一步：看看要印的牌','Next: check the tags')+'</button>';
+}
+function refreshTagPick(){
+  const l = $('#tpList'), b = $('#tpBar');
+  if (l && S.tagPool) l.innerHTML = tagPickListHtml();
+  if (b && S.tagPool) b.innerHTML = tagPickBarHtml();
+}
+function tagPickBtn(){ return '<button class="btn2 tpopen" data-a="openTagPick">🏷 '+t('选几份一起印供养牌','Print tags for several records')+'</button>'; }
 function tagListFor(p){
-  if (p.ids) return p.ids.map(itemById).filter(Boolean);
+  if (p.ids) return p.ids.map(tagItem).filter(Boolean);
   if (p.did) return piecesOf(p.did);
   if (p.all) return S.items.filter(function(i){ return !i.tagPrinted && canHandleItem(i); });
   return [];
@@ -1207,7 +1291,7 @@ function tagBox(left, width, fit, extra){
          (fit.sq < 0.995 ? ';transform:scaleX('+fit.sq.toFixed(3)+')' : '')+(extra||'');
 }
 function tagHtml(it, cls, pos){
-  const d = donById(it.donationId);
+  const d = tagDon(it.donationId);
   const nm = tagName(d).trim();
   // name: on the line, 4.6–25.8 mm across, up to 4.8 mm tall (about the size of the printed 供养)
   const NW = 20.6, NL = 4.9;
@@ -1458,7 +1542,7 @@ const VIEWS = {
       const myItems = S.items.filter(function(i){ return mine.some(function(d){ return d.id===i.donationId; }); });
       if (mine.length) h += '<button class="mytotal" data-a="tab" data-t="donations">'+t('我至今登记了 <b>'+mine.length+'</b> 份记录 · <b>'+myItems.length+'</b> 件供品','So far I\'ve recorded <b>'+mine.length+'</b> record'+(mine.length>1?'s':'')+' · <b>'+myItems.length+'</b> item'+(myItems.length>1?'s':''))+'</button>';
       if (miss.length) h += '<button class="todo" data-a="fixPhotos"><span>'+icon('pen',20)+' '+t(miss.length+' 份记录还没签名／拍照', miss.length+' record'+(miss.length>1?'s':'')+' not signed or photographed')+'</span><b>'+t('去完成','Finish')+' ›</b></button>';
-      h += tagCards(myItems);
+      h += tagCards(myItems) + tagPickBtn();
       const todays = mine.filter(function(d){ return d.createdIso===today; });
       h += '<div class="sec">'+t('我今天登记的','Recorded by me today')+'</div></div>';
       h += todays.length ? todays.map(donRow).join('') : '<div class="empty" style="padding-top:8px">'+t('今天还没有登记。','Nothing recorded today yet.')+'</div>';
@@ -1501,6 +1585,7 @@ const VIEWS = {
     if (stuMiss.length) todo.push('<button class="card" data-a="openStuMiss">🎓 '+t(stuMiss.length+' 份记录缺学员编号', stuMiss.length+' record'+(stuMiss.length>1?'s':'')+' missing a student ID')+'</button>');
     if (unplaced.length) todo.push('<button class="card" data-a="showUnplaced">'+icon('pin',20)+' '+t(unplaced.length+' 件供品未定存放处', unplaced.length+' item'+(unplaced.length>1?'s':'')+' with no storage set')+'</button>');
     if (todo.length) h += '<div class="sec">'+t('需要处理','Needs attention')+'</div>'+todo.join('');
+    h += tagPickBtn();
     h += '<div class="sec" style="margin-top:14px">'+t('最近的供养记录','Recent records')+(S.donations.length?'<button class="link" data-a="tab" data-t="donations">'+t('全部','All')+' ›</button>':'')+'</div></div>';
     h += S.donations.length ? S.donations.slice(0,5).map(donRow).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有供养记录。点上面的按钮开始。','No records yet. Tap the button above to start.')+'</div>';
     return h;
@@ -1818,7 +1903,7 @@ const VIEWS = {
     if (S.donFilter==='stu' && !stuN) S.donFilter = '';
     const nItems = S.donations.reduce(function(s, d){ return s + piecesOf(d.id).length; }, 0);
     let html = topBar(isLead()?t('供养记录','Records'):t('我的登记','My records'), {back:false, k: isLead() ? t(S.donations.length+' 份 · '+nItems+' 件', S.donations.length+' records · '+nItems+' items') : t('只看到自己登记的','Only what you recorded')})+
-      '<div class="pad" style="padding-bottom:0"><button class="btn" style="margin-bottom:12px" data-a="startDonation">＋ '+t('登记一份供养','Record a donation')+'</button>'+
+      '<div class="pad" style="padding-bottom:0"><button class="btn" style="margin-bottom:12px" data-a="startDonation">＋ '+t('登记一份供养','Record a donation')+'</button>'+tagPickBtn()+
       (S.donations.length ? '<label class="search">'+icon('search',20)+'<input id="donSearchIn" type="search" placeholder="'+t('搜索供养者、物件编号或接收人','Search donor, ref. no. or receiver')+'" value="'+esc(S.donSearch)+'" autocomplete="off"></label>' : '')+'</div>';
     if (miss || stuN) html += '<div class="chips"><button class="chip'+(S.donFilter?'':' on')+'" data-a="donFilter" data-v="">'+t('全部','All')+'</button>'+
       (miss ? '<button class="chip warn'+(S.donFilter==='miss'?' on':'')+'" data-a="donFilter" data-v="miss">'+t('未签名／缺照片','Not signed / no photo')+' ('+miss+')</button>' : '')+
@@ -1871,6 +1956,16 @@ const VIEWS = {
     return h;
   },
 
+  tagPick: function(){
+    const F = S.form; if (!F || F.form!=='tagpick') return VIEWS.home();
+    let h = topBar(t('供养牌','Tags'), {k: t('选几份一起印','Print several together')});
+    if (!S.tagPool) return h + '<div class="empty">'+(S.tagPoolErr ? esc(S.tagPoolErr)+'<br><button class="btn2" style="margin-top:12px" data-a="openTagPick">'+t('再试一次','Try again')+'</button>' : t('正在载入…','Loading…'))+'</div>';
+    return h + '<div class="pad" style="padding-bottom:0"><label class="search">'+icon('search',20)+'<input id="tpSearchIn" type="search" placeholder="'+t('搜名字或物件编号','Search name or ref. no.')+'" value="'+esc(F.q)+'" autocomplete="off"></label>'+
+      '<p class="sub" style="margin:8px 0 0">'+t('勾名字就是整份都印；「只选几件」可以挑。已经印过或手写过的也可以再印。','Tick a name to print the whole record, or pick some pieces. Tags already printed or handwritten can be printed again.')+'</p></div>'+
+      '<div class="pad" id="tpList" style="padding-bottom:150px">'+tagPickListHtml()+'</div>'+
+      '<div class="tpbar" id="tpBar">'+tagPickBarHtml()+'</div>';
+  },
+
   printTags: function(){
     const list = tagListFor(S.params);
     if (!list.length) return topBar(t('打印供养牌','Print tags'))+'<div class="empty">'+t('没有要印的供养牌。','No tags to print.')+'</div>';
@@ -1882,6 +1977,8 @@ const VIEWS = {
       '<div class="seg" style="margin-bottom:12px">'+seg('A5', t('A5 横向 · 每页 20','A5 landscape · 20/page'))+seg('A4', t('A4 · 每页 44','A4 · 44/page'))+'</div>'+
       '<div class="note" style="white-space:normal">'+t('请用 <b>240gsm 珠光纸</b>（'+sz+'）。打印时比例选「实际大小」或 100%，不要「缩放以适合」。每张牌 4.5 × 2.5 厘米，沿裁切线剪开。',
         'Use <b>240gsm shimmer paper</b> ('+sz+'). When printing, choose "Actual size" or 100%, not "Fit to page". Each tag is 4.5 × 2.5 cm; cut along the marks.')+'</div>'+
+      (function(){ const redo = list.filter(function(i){ return i.tagPrinted; }).length;
+        return redo ? '<div class="note" style="white-space:normal;margin-top:-4px">'+t((redo===list.length?'这 '+redo+' 张':'其中 '+redo+' 张')+'之前已经印过或手写过，这次是<b>重印</b>。', redo+' of these were printed or handwritten before; this is a <b>reprint</b>.')+'</div>' : ''; })()+
       '<button class="btn2" style="width:100%;margin:0 0 6px" data-a="markTagsWritten">✍ '+t('已经手写了，不用印 · 标记完成','Already handwritten · mark as done')+'</button>'+
       '<p class="sub" style="margin:0 0 4px">'+t('下面是放大的样子，方便看清楚；印出来是 4.5 × 2.5 厘米。','Shown larger here so it\'s easy to check; it prints at 4.5 × 2.5 cm.')+'</p>'+
       '<div class="tagprev">'+list.map(function(it){ return tagHtml(it, 'tagbig'); }).join('')+'</div></div>'+
@@ -2377,7 +2474,7 @@ function showPdfReady(){
 function markPrintedFromPdf(){
   if (S.view === 'printTags') {
     const ids = tagListFor(S.params).map(function(i){ return i.id; });
-    api('markTagsPrinted', S.token, ids, 'Print').then(function(out){ (out||[]).forEach(function(it){ upsert(S.items, it); }); S.items.sort(byRef); saveCache(); }).catch(function(){});
+    api('markTagsPrinted', S.token, ids, 'Print').then(applyTagOut).catch(function(){});
   } else if (S.view === 'printForm' && S.params.copy) {
     api('markCopyPrinted', S.token, S.params.id, S.params.copy).then(function(saved){ upsert(S.donations, saved); saveCache(); }).catch(function(){});
   }
@@ -3293,12 +3390,32 @@ document.addEventListener('click', function(e){
       break;
     }
     case 'tagSize': LS.set('inv_tagsize', el.getAttribute('data-v')); render(); break;
+    case 'openTagPick': {
+      if (!(S.form && S.form.form==='tagpick')) S.form = { form:'tagpick', sel:{}, open:{}, q:'', limit:40 };
+      S.tagPool = null; S.tagPoolErr = '';
+      if (S.view !== 'tagPick') go('tagPick', {}); else render();
+      api('tagPickList', S.token).then(function(list){ setTagPool(list); if (S.view==='tagPick') render(); })
+        .catch(function(err){ S.tagPoolErr = errMsg(err); if (S.view==='tagPick') render(); });
+      break;
+    }
+    case 'tpDon': {
+      const F = S.form, d = S.tagPool && S.tagPool.dons[id]; if (!F || !d) break;
+      const all = d.items.every(function(i){ return F.sel[i.id]; });
+      d.items.forEach(function(i){ if (all) delete F.sel[i.id]; else F.sel[i.id] = true; });
+      refreshTagPick(); break;
+    }
+    case 'tpOpen': if (S.form && S.form.form==='tagpick') { S.form.open[id] = !S.form.open[id]; refreshTagPick(); } break;
+    case 'tpMore': if (S.form && S.form.form==='tagpick') { S.form.limit += 40; refreshTagPick(); } break;
+    case 'tpNext': {
+      const ids = tagPickSel().ids; if (!ids.length) break;
+      go('printTags', {ids: ids, pick: 1}); break;
+    }
     case 'markTagsWritten': {
       const ids = tagListFor(S.params).map(function(i){ return i.id; });
       armOrRun(el, t('再点一次：'+ids.length+' 张都已手写','Tap again: all '+ids.length+' handwritten'), function(){
         el.disabled = true;
         api('markTagsPrinted', S.token, ids, 'Write').then(function(out){
-          (out||[]).forEach(function(it){ upsert(S.items, it); }); S.items.sort(byRef); saveCache();
+          applyTagOut(out);
           toast(t('已标记：'+(out||[]).length+' 张手写','Marked '+(out||[]).length+' as handwritten')); back();
         }).catch(function(err){ el.disabled = false; toast(errMsg(err), true); });
       });
@@ -3307,7 +3424,7 @@ document.addEventListener('click', function(e){
     case 'doPrintTags': {
       const ids = tagListFor(S.params).map(function(i){ return i.id; });
       try { setPageSize(); window.print(); } catch (err) { toast(t('这台设备不能打印。','This device can\'t print.'), true); break; }
-      api('markTagsPrinted', S.token, ids, 'Print').then(function(out){ (out||[]).forEach(function(it){ upsert(S.items, it); }); S.items.sort(byRef); saveCache(); })
+      api('markTagsPrinted', S.token, ids, 'Print').then(applyTagOut)
         .catch(function(){});
       break;
     }
@@ -3600,6 +3717,7 @@ document.addEventListener('input', function(e){
   const tg = e.target;
   if (tg.id==='searchIn') { S.search = tg.value; renderItemList(); return; }
   if (tg.id==='donSearchIn') { S.donSearch = tg.value; renderDonList(); return; }
+  if (tg.id==='tpSearchIn' && S.form && S.form.form==='tagpick') { S.form.q = tg.value; const l = $('#tpList'); if (l && S.tagPool) l.innerHTML = tagPickListHtml(); return; }
   if (tg.id==='rpDateIn') { if (tg.value) { S.rpFrom = S.rpTo = tg.value; S.rpPng = ''; render(); } return; }
   if (tg.classList && tg.classList.contains('pin')) { const v = tg.value.replace(/\D/g,'').slice(0,6); if (v !== tg.value) tg.value = v; return; }
   if (tg.id==='cName' && !S.codeTouched) {
@@ -3631,6 +3749,10 @@ document.addEventListener('change', function(e){
   if (S.form && S.form.form==='movemany') {
     const mid = tg.getAttribute && tg.getAttribute('data-msel');
     if (mid) { if (tg.checked) S.form.sel[mid] = true; else delete S.form.sel[mid]; refreshMoveCount(); return; }
+  }
+  if (S.form && S.form.form==='tagpick') {
+    const tid = tg.getAttribute && tg.getAttribute('data-tsel');
+    if (tid) { if (tg.checked) S.form.sel[tid] = true; else delete S.form.sel[tid]; refreshTagPick(); return; }
   }
   if (S.form && S.form.form==='handmany') {
     const hid = tg.getAttribute && tg.getAttribute('data-hsel');
