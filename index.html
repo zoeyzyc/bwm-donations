@@ -432,6 +432,9 @@
   .slipprint .off{font-weight:700;color:#7a1f1f}
   .blankway{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:2px dashed var(--gold,#b8862b);border-radius:16px;padding:14px 16px;margin:-4px 0 14px;background:var(--card);cursor:pointer;color:inherit;font-size:16px}
   .blankway b{display:block;font-size:17px}
+  .dhint{background:#fff6dd;border:1.5px solid #e2c77a;border-radius:14px;padding:12px;line-height:1.5;margin:-8px 0 14px}.dhint b{display:block}
+  .draftc{background:#eaf2ee;border:1.5px solid #9cc2b1;border-radius:14px;padding:12px 14px;line-height:1.5;margin-bottom:12px}.draftc b{display:block;font-size:17px}
+  .okfill{background:#e3efe9;color:var(--green);border-radius:12px;padding:10px 12px;margin:-8px 0 14px}
   .pbar{display:flex;gap:8px}.pbar .btn,.pbar .btn2{flex:1;margin:0;padding:12px 8px;width:auto}
   .pdfmode{position:fixed;left:-20000px;top:0;background:#fff;color:#000}
   @media print{
@@ -871,7 +874,8 @@ function reportData(){
     const name = S.rpNames ? (d.anonymous ? '善信' : (d.donor || '—')) : t('供养 '+(k+1), 'Record '+(k+1));
     const status = d.signed ? ['ok', '✍ '+t('手机签名','Signed')] : d.formCount ? ['ph', '📷 '+t('表格已拍','Form photo')] : ['bad', t('未签名','Not signed')];
     return { d: d, name: name, items: its, status: status,
-      badge: '<span class="sbadge '+status[0]+'">'+status[1]+'</span>',
+      // 未签名 isn't shown in the report (the home screen still reminds the team); only the done states are
+      badge: status[0]==='bad' ? '' : '<span class="sbadge '+status[0]+'">'+status[1]+'</span>',
       meta: [from!==to ? isoDmy(d.dateIso) : '', pieceCount(its.length), d.receivedBy ? t('接收 ','Rcvd ')+d.receivedBy : '', d.witness ? t('见证 ','Witness ')+d.witness : ''].filter(Boolean).join(' · ') };
   });
   const title = from===to ? isoDmy(from)+'（'+wdName(from)+'）' : isoDmy(from)+' – '+isoDmy(to);
@@ -985,8 +989,10 @@ function makeReportPng(btn){
     R.groups.forEach(function(gr){
       g.strokeStyle = '#e4d9c3'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, y); g.lineTo(W-P, y); g.stroke();
       y += 56; g.fillStyle = '#2a2420'; g.font = 'bold 40px '+SANS; g.fillText(fit(gr.name, W-P*2-260), P, y);
-      const bc = gr.status[0]==='ok' ? ['#e3efe9','#1f4a3f'] : gr.status[0]==='ph' ? ['#efe3c9','#6f5220'] : ['#f7e1de','#9c2f24'];
-      g.font = 'bold 28px '+SANS; const bw = g.measureText(gr.status[1]).width + 36; rr(W-P-bw, y-38, bw, 48, 24, bc[0]); g.fillStyle = bc[1]; g.fillText(gr.status[1], W-P-bw+18, y-4);
+      if (gr.status[0] !== 'bad') {
+        const bc = gr.status[0]==='ok' ? ['#e3efe9','#1f4a3f'] : ['#efe3c9','#6f5220'];
+        g.font = 'bold 28px '+SANS; const bw = g.measureText(gr.status[1]).width + 36; rr(W-P-bw, y-38, bw, 48, 24, bc[0]); g.fillStyle = bc[1]; g.fillText(gr.status[1], W-P-bw+18, y-4);
+      }
       y += 46; g.fillStyle = '#6d6252'; g.font = '28px '+SANS; g.fillText(fit(gr.meta, W-P*2), P, y);
       y += 28;
       gr.items.forEach(function(it, i){
@@ -1061,12 +1067,13 @@ const TAB_OF = { home:'home', formWay:'home', donationForm:'home', itemForm:'hom
                  items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations', printBlank:'home', returnForm:'items', returnView:'items', printReturn:'items',
                  places:'places', place:'places', placeForm:'places', team:'team', stats:'home', prayer:'home', printTags:'home', report:'home', handMany:'home', docMiss:'home', moveMany:'places', sign:'donations' };
 const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm','returnForm','handMany','moveMany'];
-const OPEN_VIEWS = ['loading','login','register','pending','setpin'];
+const OPEN_VIEWS = ['loading','login','register','pending','setpin','forgotSent'];
 function go(view, params, opts){
   opts = opts || {};
   if (opts.tab) S.stack = [];
   else if (!opts.replace && S.view && OPEN_VIEWS.indexOf(S.view) < 0) S.stack.push({view:S.view, params:S.params});
   S.view = view; S.params = params || {}; S.gIdx = 0;
+  if (DRAFT_VIEWS.indexOf(view) >= 0) { try { history.pushState({inv:view}, ''); } catch (e) {} }
   render();
   window.scrollTo(0,0);
 }
@@ -1110,6 +1117,7 @@ function refresh(showToast){
   });
 }
 function signOut(){
+  draftDel(); S.draftLoaded = false;
   if (S.token) api('logout', S.token).catch(function(){});
   LS.del('inv_token'); LS.del('inv_phone'); LS.del('inv_data');
   S.token=null; S.phone=null; S.user=null; S.items=[]; S.retItems=[]; S.returns=[]; S.places=[]; S.donations=[]; S.codes=[]; S.team=[]; S.stack=[]; S.typed={};
@@ -1126,6 +1134,7 @@ function render(){
   if (v==='items') renderItemList();
   if (v==='donations') renderDonList();
   if (v==='itemForm' || v==='placeForm' || v==='donationForm') renderPhotos();
+  draftTouch();
   if (v==='itemForm') renderCodeBox();
   if (v==='sign') initSigPad();
   document.title = '供金饰百宝 · ' + (v==='prayer' ? '广大发愿回向文' : t('供养登记','Donations'));
@@ -1384,9 +1393,21 @@ const VIEWS = {
       '<p class="err-text" id="loginErr" hidden></p>'+
       '<button class="btn gold" id="loginBtn" type="submit">'+t('登入','Sign in')+'</button></form>'+
       '<p style="text-align:center;margin-top:16px;color:#cdbf9f">'+t('第一次来？输入号码，密码留空，按登入。','First time? Enter your number, leave the PIN empty, tap Sign in.')+'<br>'+
-      t('忘记密码？请负责人帮你重设。','Forgot your PIN? Ask a lead to reset it.')+'</p>'+
+      '</p><p style="text-align:center;margin:10px 0 0"><button class="link" style="color:#f0d79a;font-size:17px" type="button" data-a="forgotPin">'+t('忘记密码？','Forgot your PIN?')+'</button></p>'+
       '<button class="pray-link" data-a="openPrayer">'+icon('lotus',22)+' '+t('打开回向文','Open the dedication prayer')+'</button>'+
       '<p style="text-align:center;margin:8px 0 0;color:#9aa3bd">'+t('不用登入，谁都可以打开','No sign-in needed')+'</p>'+
+      '<div class="foot">吉祥宝聚寺</div></div>';
+  },
+
+  forgotSent: function(){
+    const msg = t('你好！我是 '+prettyPhone(S.pendingPhone)+'，忘记了供金饰百宝 app 的密码，已经按了「忘记密码」。请在 app 首页帮我批准重设，感恩！',
+                  'Hi! This is '+prettyPhone(S.pendingPhone)+'. I forgot my PIN for the 供金饰百宝 app and tapped "Forgot PIN". Please approve the reset on the app\'s home page. Thank you!');
+    return '<div class="login"><div class="k">'+t('忘记密码','Forgot PIN')+'</div><h1 style="font-size:28px">'+t('已经通知管理员 ✓','Admins notified ✓')+'</h1>'+
+      '<p class="s">'+t('负责人或管理员批准后，你再登入就可以设新密码，通常几分钟内。','Once a lead or admin approves it, sign in again and choose a new PIN; usually within minutes.')+'</p>'+
+      '<div class="boxn">'+t('号码','Number')+': <b>'+esc(prettyPhone(S.pendingPhone))+'</b></div>'+
+      '<a class="btn gold" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">💬 '+t('WhatsApp 提醒管理员','Remind an admin on WhatsApp')+'</a>'+
+      '<button class="btn-out" style="margin-top:10px;background:transparent;color:#f3eada;border-color:#5a6480" data-a="regBack">'+t('回登入页','Back to sign in')+'</button>'+
+      '<p style="text-align:center;margin-top:16px;color:#cdbf9f">'+t('为了保护供养者资料，重设要经过一位管理员或负责人批准，不能自己直接改。','To protect donors\' details, a reset needs a lead or admin to approve it; you can\'t change it yourself.')+'</p>'+
       '<div class="foot">吉祥宝聚寺</div></div>';
   },
 
@@ -1433,7 +1454,7 @@ const VIEWS = {
     if (!isLead()) {
       const mine = S.donations.filter(function(d){ return d.mine; });
       const miss = mine.filter(missingPhoto);
-      h += big + prayerCard();
+      h += draftCard() + big + prayerCard();
       const myItems = S.items.filter(function(i){ return mine.some(function(d){ return d.id===i.donationId; }); });
       if (mine.length) h += '<button class="mytotal" data-a="tab" data-t="donations">'+t('我至今登记了 <b>'+mine.length+'</b> 份记录 · <b>'+myItems.length+'</b> 件供品','So far I\'ve recorded <b>'+mine.length+'</b> record'+(mine.length>1?'s':'')+' · <b>'+myItems.length+'</b> item'+(myItems.length>1?'s':''))+'</button>';
       if (miss.length) h += '<button class="todo" data-a="fixPhotos"><span>'+icon('pen',20)+' '+t(miss.length+' 份记录还没签名／拍照', miss.length+' record'+(miss.length>1?'s':'')+' not signed or photographed')+'</span><b>'+t('去完成','Finish')+' ›</b></button>';
@@ -1453,7 +1474,7 @@ const VIEWS = {
     const pend = S.team.filter(function(m){ return m.status==='pending'; });
     const newCodes = S.codes.filter(function(c){ return c.toCheck; });
     const unplaced = S.items.filter(function(i){ return !placeById(i.placeId); });
-    h += big + prayerCard() +
+    h += resetCards() + draftCard() + big + prayerCard() +
       '<button class="total" data-a="openStats"><span class="k">'+t('至今共收到 · 查看统计 ›','Received so far · See stats ›')+'</span><div class="nums">'+
       '<div><b>'+S.donations.length+'</b><span class="u">'+t('供养记录','Records')+'</span></div>'+
       '<div><b>'+S.items.length+'</b><span class="u">'+t('供品','Items')+'</span></div></div></button>'+
@@ -1559,18 +1580,20 @@ const VIEWS = {
     const nameOnly = editing && d0 && d0.contactHidden && !d0.nameHidden;   // 收集义工 fixing their own entry
     const short = !editing && f.formMode === 'Write';
     let h = topBar(editing ? t('修改供养','Edit donation') : t('登记一份供养','Record a donation'), {k: editing ? '' : (short ? t('手写表格','Handwritten form') : t('第 1 步 · 供养者资料','Step 1 · Donor details'))})+
-      '<form class="pad" id="donationFormEl" novalidate>';
+      '<form class="pad" id="donationFormEl" novalidate>'+restoredNote();
     if (editing && d0 && d0.signed) h += '<div class="note" style="white-space:normal">'+t('这份记录已经签名。修改后，签好的表格和记录会不一样，请谨慎。','This record has been signed. Changing it makes the record differ from what was signed, so take care.')+'</div>';
     if (!editing) h += '<p class="sub" style="margin-bottom:16px">'+(short?t('照着纸本表格填这几项就好。','Copy just these from the paper form.'):t('这些资料会出现在表格上。加入供品后，最后一步是签名。','These details go on the form. After adding the items, the last step is signing.'))+'</p>';
     if (canDonor) h += '<div class="field">'+lbl(t('供养者是学生吗？','Is the donor a student?'))+'<div id="yn-isStudent">'+stuSeg(f.isStudent)+'</div><div id="stuBox">'+stuBoxHtml(f)+'</div></div>';
-    if (canDonor || nameOnly) h += '<div class="field">'+lbl(t('供养者','Donor'),'req')+'<input class="in" data-f="donor" value="'+esc(f.donor)+'" maxlength="100" placeholder="Richie Tan"></div>';
-    else h += '<div class="lockbox">'+icon('lock',18)+' '+(d0 && d0.anonymous ? t('不具名供养：资料只有管理员看得到。','Anonymous donor: details are visible to admins only.') : t('供养者资料只有负责人看得到。','Donor details are visible to leads only.'))+'</div>';
+    if (canDonor || nameOnly) h += '<div class="field">'+lbl(t('供养者','Donor'),'req')+'<input class="in" data-f="donor" value="'+esc(f.donor)+'" maxlength="100" placeholder="Richie Tan"></div>'+
+      (!editing ? '<div id="donorHint">'+(f.hintBy!=='donorPhone' ? donorHintHtml(f) : '')+'</div>' : '');
+    else h += '<div class="lockbox">'+icon('lock',18)+' '+(d0 && d0.anonymous ? t('不具名供养：资料只有负责人、管理员看得到。','Anonymous donor: details are visible to leads and admins only.') : t('供养者资料只有负责人看得到。','Donor details are visible to leads only.'))+'</div>';
     h += '<div class="field">'+lbl(t('收到日期','Date received'),'req')+'<input class="in" data-f="date" type="date" value="'+esc(f.date)+'"></div>'+
       '<div class="field" style="margin-bottom:8px">'+lbl(t('接收人','Received by'),'req')+'<input class="in" id="recvIn" data-f="receivedBy" value="'+esc(f.receivedBy)+'" maxlength="100" placeholder="'+t('点下面的名字，或自己输入','Tap a name below, or type one')+'"></div>'+
       '<div id="recvChips">'+recvChipsHtml(f)+'</div>';
     if (canDonor) h += '<button type="button" class="anon'+(f.anonymous?' on':'')+'" data-a="anonToggle" role="checkbox" aria-checked="'+(f.anonymous?'true':'false')+'"><span class="cbx">'+icon('check',18)+'</span>'+
-      '<span><b>'+t('供养者不具名','Donor wishes to stay anonymous')+'</b><br><span class="s">'+t('应用里显示为「无名氏」，只有管理员看得到姓名。','Shown as Anonymous; only admins see the name.')+'</span></span></button>';
-    const more = (canDonor ? '<div class="field">'+lbl(t('供养者电话','Donor contact no.'),'opt')+'<input class="in" data-f="donorPhone" type="tel" inputmode="tel" value="'+esc(f.donorPhone)+'" placeholder="9123 4567"></div>' : '')+
+      '<span><b>'+t('供养者不具名','Donor wishes to stay anonymous')+'</b><br><span class="s">'+t('应用里显示为「无名氏」，只有负责人、管理员看得到姓名。','Shown as Anonymous; only leads and admins see the name.')+'</span></span></button>';
+    const more = (canDonor ? '<div class="field">'+lbl(t('供养者电话','Donor contact no.'),'opt')+'<input class="in" data-f="donorPhone" type="tel" inputmode="tel" value="'+esc(f.donorPhone)+'" placeholder="9123 4567"></div>'+
+        (!editing ? '<div id="phoneHint">'+(f.hintBy==='donorPhone' ? donorHintHtml(f) : '')+'</div>' : '') : '')+
       '<div class="two"><div class="field">'+lbl(t('见证人','Witness'),'opt')+'<input class="in" data-f="witness" value="'+esc(f.witness)+'" maxlength="100"></div>'+
       '<div class="field">'+lbl(t('接收人电话','Receiver\'s no.'),'opt')+'<input class="in" data-f="receivedByPhone" type="tel" inputmode="tel" value="'+esc(f.receivedByPhone)+'"></div></div>'+
       '<div class="field">'+lbl(t('备注','Notes'),'opt')+'<textarea class="in" data-f="notes" maxlength="1000">'+esc(f.notes)+'</textarea></div>';
@@ -1594,7 +1617,7 @@ const VIEWS = {
     const f = S.form, editing = !!f.id, d = donById(f.donationId);
     const n = piecesOf(f.donationId).length + (editing ? 0 : 1);
     return topBar(editing ? t('修改供品','Edit item') : t('加入供品','Add an item'), {k: editing ? '' : t('第 '+n+' 件','Item '+n)})+
-      '<form class="pad" id="itemFormEl" novalidate>'+
+      '<form class="pad" id="itemFormEl" novalidate>'+restoredNote()+
       (d ? '<div class="ctx">'+t('供养记录','Record')+'：<b>'+esc(donTitle(d))+'</b></div>' : '')+
       (!editing && lastPieceOf(f.donationId) ? '<button type="button" class="copylast" data-a="copyLast">⧉ '+t('复制上一件（类型、材质、单据、证书、存放处）','Copy the last item (type, material, receipt, certificate, storage)')+'</button>' : '')+
       lbl(t('供品照片','Photos of the item'),'req')+photoFieldHtml()+
@@ -1840,6 +1863,11 @@ const VIEWS = {
        : (isLead() && list.length ? '<div class="pad"><button class="btn-ret" data-a="startReturnAll" data-id="'+esc(d.id)+'">↩︎ '+t('全部退还','Return all')+'</button></div>' : ''));
     const rl = retItemsOf(d.id);
     if (rl.length) h += '<div class="pad" style="padding-bottom:0"><p class="sec" style="margin:0">'+t('已退还','Returned')+' · '+rl.length+'</p></div>'+rl.map(itemRow).join('');
+    // Same donor offering again: a new record (own date and signature), details filled in
+    if (!d.nameHidden && (d.mine || isLead())) h += '<div class="pad" style="padding-bottom:0"><button class="btn2" style="width:100%" data-a="againDonor" data-id="'+esc(d.id)+'">＋ '+t('同一位再供养（新的一份）','Same donor offers again (new record)')+'</button>'+
+      '<p class="sub" style="margin:8px 0 0">'+t('新的供品要另外签名、另一个收到日期，所以开一份新记录；供养者资料会自动带过去。','New items need their own signature and date, so this starts a new record with the donor\'s details filled in.')+'</p></div>';
+    const same = sameDonorRecords(d);
+    if (same.length) h += '<div class="pad" style="padding-bottom:0"><p class="sec" style="margin:0">🔗 '+t('同一位供养者的其他记录','Other records from this donor')+'</p></div>'+same.map(donRow).join('');
     return h;
   },
 
@@ -2043,9 +2071,10 @@ const VIEWS = {
     }).join('') : '<p class="sub" style="margin-bottom:12px">'+t('没有人在等。新义工用手机号码注册后，会出现在这里。','No one waiting. New volunteers show up here after they sign up with their number.')+'</p>';
     h += '<div class="sec" style="margin-top:14px">'+t('成员','Members')+'</div></div>';
     h += act.concat(off).map(function(m){
-      const fixed = m.role==='admin' || m.phone===mineP;
+      const fixed = m.phone===mineP || (m.role==='admin' && !(isAdmin() && m.hasPin));
       return '<div class="row" style="cursor:default"><div class="txt"><p class="name">'+esc(m.name)+pill(m)+'</p><p class="meta">'+esc(prettyPhone(m.phone))+
-        (m.status==='active' && !m.hasPin ? ' · <span style="color:var(--warn)">'+t('还没设密码','No PIN yet')+'</span>' : '')+'</p></div>'+
+        (m.status==='active' && !m.hasPin ? ' · <span style="color:var(--warn)">'+t('还没设密码','No PIN yet')+'</span>' : '')+
+        (m.resetAsked ? ' · <span style="color:var(--danger)">🔑 '+t('要重设密码','asked for a PIN reset')+'</span>' : '')+'</p></div>'+
         (fixed ? '<span class="sub">'+(m.phone===mineP?t('你','You'):t('固定','Fixed'))+'</span>' : '<button class="link" data-a="memberMenu" data-p="'+esc(m.phone)+'">'+t('更改','Change')+' ›</button>')+'</div>';
     }).join('');
     h += rolesHelp();
@@ -2561,6 +2590,7 @@ function openItemForm(id, donationId){
                                                certificate:(it.certPhotos||[]).map(function(x){return {id:x, pdf:(it.docPdfs||[]).indexOf(x)>=0};}) } }
               : { form:'piece', id:'', donationId:donationId, name:'', typeCode:'', matCode:'', value:'', weight:'', receipt:'', certificate:'',
                   placeId:NO_PLACE, notes:'', photos:[], docsKnown:true, docs:{receipt:[], certificate:[]} };
+  markFormBase();
 }
 function openDonationForm(id, way){
   const d = id ? donById(id) : null;
@@ -2569,6 +2599,7 @@ function openDonationForm(id, way){
                  receivedByPhone:d.receivedByPhone, witness:d.witness, notes:d.notes, formMode:d.formMode, photos:(d.formPhotos||[]).map(function(x){return {id:x};}) }
              : { form:'donation', id:'', donor:'', donorPhone:'', anonymous:false, isStudent:'No', studentId:'', studentIdLater:false, date:todayIso(), receivedBy:'',
                  receivedByPhone:'', witness:'', notes:'', formMode:way || '', more:false, photos:[] };
+  markFormBase();
 }
 function openPlaceForm(id){
   const p = id ? placeById(id) : null;
@@ -2590,6 +2621,172 @@ function recvChipsHtml(f){
     (others.length > shown.length ? '<button type="button" class="rchip" data-a="recvMore">'+t('其他人…','Others…')+'</button>' : '')+'</div>'+
     '<p class="sub" style="margin-bottom:16px">'+t('谁亲手收到这份供养，就选谁。','Choose whoever physically received it.')+'</p>';
 }
+/* ───────── Donors who come back: the 之前供养过 hint while a new record is typed ───────── */
+function donorHintHtml(f){
+  const H = f.hint; if (!H) return '';
+  if (f.hintUsed) return '<div class="okfill">✓ '+t('已填好上次的资料','Filled in from last time')+'</div>';
+  const first = (H.hits||[])[0];
+  let h = '';
+  if (H.anonBefore && !f.anonAnswered) {
+    h += '<div class="dhint"><b>🙏 '+t('这位之前选择了「不具名」','This donor chose to stay anonymous before')+'</b>'+t('请问供养者：这次也要不具名吗？','Ask the donor: stay anonymous this time too?')+
+      '<div class="two" style="margin-top:8px"><button type="button" class="btn-sm" data-a="anonAns" data-v="yes">'+t('这次也不具名','Anonymous again')+'</button>'+
+      '<button type="button" class="btn-sm out" data-a="anonAns" data-v="no">'+t('这次可以具名','Named this time')+'</button></div></div>';
+  }
+  if (first) {
+    const more = H.total > 1 ? t('（共 '+H.total+' 次）',' ('+H.total+' times)') : '';
+    h += '<div class="dhint"><b>🙏 '+t('这位之前供养过','This donor has offered before')+more+'</b>'+esc(first.date)+' · '+t(first.items+' 件', first.items+' item'+(first.items===1?'':'s'))+
+      (first.receivedBy ? '<br>'+t('接收 ','Received by ')+esc(first.receivedBy) : '')+(first.anonymous ? ' <span class="tag">'+t('不具名','Anonymous')+'</span>' : '')+
+      '<button type="button" class="btn-sm" style="width:100%;margin-top:8px" data-a="useLast">'+t('用上次的资料','Use last time\'s details')+'</button></div>';
+  }
+  return h;
+}
+function renderDonorHint(){
+  const f = S.form; if (!f || f.form!=='donation') return;
+  const a = $('#donorHint'), b = $('#phoneHint');
+  if (a) a.innerHTML = f.hintBy!=='donorPhone' ? donorHintHtml(f) : '';
+  if (b) b.innerHTML = f.hintBy==='donorPhone' ? donorHintHtml(f) : '';
+}
+let lookupTimer = null;
+function queueDonorLookup(field){
+  const f = S.form; if (!f || f.form!=='donation' || f.id) return;
+  clearTimeout(lookupTimer);
+  lookupTimer = setTimeout(function(){
+    const name = String(f.donor||'').trim(), phone = String(f.donorPhone||'');
+    if (phone.replace(/\D/g,'').length < 8 && name.length < 3) { f.hint = null; renderDonorHint(); return; }
+    api('donorLookup', S.token, {name: name, phone: phone}).then(function(r){
+      if (S.form !== f || String(f.donor||'').trim() !== name || String(f.donorPhone||'') !== phone) return;
+      const found = r && ((r.hits && r.hits.length) || r.anonBefore);
+      if (!found) { if (!f.hintUsed) { f.hint = null; renderDonorHint(); } return; }
+      if (f.hintUsed && f.hint && f.hintSig === JSON.stringify(r)) return;
+      f.hint = r; f.hintBy = field; f.hintSig = JSON.stringify(r); f.hintUsed = false; renderDonorHint();
+    }).catch(function(){});
+  }, 650);
+}
+function useLastDetails(){
+  const f = S.form, first = f && f.hint && (f.hint.hits||[])[0]; if (!first) return;
+  if (!String(f.donor||'').trim() || f.hintBy==='donorPhone') f.donor = first.donor || f.donor;
+  if (first.donorPhone) f.donorPhone = first.donorPhone;
+  f.isStudent = first.isStudent ? 'Yes' : 'No';
+  if (first.isStudent && first.studentId) { f.studentId = first.studentId; f.studentIdLater = false; }
+  if (first.anonymous && !f.anonAnswered) f.anonymous = true;
+  f.hintUsed = true; render();
+}
+// Same donor, new record: from an earlier record's page
+function againFrom(d){
+  openDonationForm(null, '');
+  const f = S.form, ty = S.typed[d.id] || {};
+  f.donor = d.donor || ty.donor || ''; f.donorPhone = d.donorPhone || ty.donorPhone || '';
+  f.isStudent = (d.isStudent!==undefined ? d.isStudent : ty.isStudent) ? 'Yes' : 'No';
+  f.studentId = d.studentId || ty.studentId || ''; f.anonymous = !!d.anonymous;
+  f.prefilledFrom = d.date || ''; f.hint = {hits:[]}; f.hintUsed = true;
+  markFormBase();
+  go('donationForm', {});
+}
+// 负责人 / 管理员: other records with the same donor number (anonymous ones included)
+function sameDonorRecords(d){
+  const p = String(d.donorPhone||'').replace(/\D/g,'').slice(-8); if (!isLead() || p.length < 8) return [];
+  return S.donations.filter(function(x){ return x.id!==d.id && String(x.donorPhone||'').replace(/\D/g,'').slice(-8) === p; });
+}
+/* ───────── Half-filled entries: kept on this phone until saved or dropped ─────────
+   A new record (step 1) or a new item is saved to the phone as it's typed, photos included,
+   so pressing back, closing the app or a flat battery loses nothing. */
+const DRAFT_VIEWS = ['donationForm','itemForm'];
+function draftable(){ return DRAFT_VIEWS.indexOf(S.view) >= 0 && S.form && !S.form.id && (S.form.form==='donation' || S.form.form==='piece'); }
+function formSig(f){
+  if (!f) return '';
+  const ph = function(l){ return (l||[]).map(function(e){ return e.id || (e.data ? 'd'+String(e.data).length : ''); }).join(','); };
+  return f.form==='piece'
+    ? JSON.stringify([f.name, f.typeCode, f.matCode, f.value, f.weight, f.receipt, f.certificate, f.placeId, f.notes, ph(f.photos), ph((f.docs||{}).receipt), ph((f.docs||{}).certificate)])
+    : JSON.stringify([f.donor, f.donorPhone, !!f.anonymous, f.isStudent, f.studentId, !!f.studentIdLater, f.date, f.receivedBy, f.receivedByPhone, f.witness, f.notes]);
+}
+function markFormBase(){ S.formBase = formSig(S.form); }
+function formDirty(){ return !!S.form && formSig(S.form) !== S.formBase; }
+function myPhone(){ return String((S.user && S.user.phone) || S.phone || ''); }
+function idbStore(mode){
+  return new Promise(function(res, rej){
+    if (!window.indexedDB) return rej(new Error('NO_IDB'));
+    const r = indexedDB.open('inv_drafts', 1);
+    r.onupgradeneeded = function(){ r.result.createObjectStore('d'); };
+    r.onsuccess = function(){ try { res(r.result.transaction('d', mode).objectStore('d')); } catch (e) { rej(e); } };
+    r.onerror = function(){ rej(r.error); };
+  });
+}
+function idbDo(mode, fn){ return idbStore(mode).then(function(st){ return new Promise(function(res, rej){ const q = fn(st); q.onsuccess = function(){ res(q.result); }; q.onerror = function(){ rej(q.error); }; }); }); }
+function draftKey(){ return 'u_' + myPhone(); }
+function draftGet(){ return idbDo('readonly', function(st){ return st.get(draftKey()); }).catch(function(){ try { return JSON.parse(LS.get('inv_draft') || 'null'); } catch (e) { return null; } }); }
+function draftDel(){
+  S.draft = null; S.restored = null; clearTimeout(draftTimer);
+  LS.del('inv_draft');
+  return idbDo('readwrite', function(st){ return st.delete(draftKey()); }).catch(function(){});
+}
+function draftNow(){
+  if (!draftable() || !formDirty()) return Promise.resolve();
+  const form = JSON.parse(JSON.stringify(S.form, function(k, v){ return k==='up' || k==='st' || k==='hint' || k==='hintSig' ? undefined : v; }));
+  const D = { v:1, user: myPhone(), view: S.view, params: S.params, stack: S.stack.slice(-6), form: form, at: Date.now(),
+              photos: (form.photos||[]).length };
+  S.draft = D;
+  return idbDo('readwrite', function(st){ return st.put(D, draftKey()); }).catch(function(){
+    // no IndexedDB: keep the typing at least (uploaded photos keep their ids)
+    try { const lite = JSON.parse(JSON.stringify(D, function(k, v){ return k==='data' ? undefined : v; })); LS.set('inv_draft', JSON.stringify(lite)); } catch (e) {}
+  });
+}
+let draftTimer = null;
+function draftTouch(){ if (!draftable()) return; clearTimeout(draftTimer); draftTimer = setTimeout(draftNow, 500); }
+function ensureDraftLoaded(){
+  if (S.draftLoaded || !myPhone()) return;
+  S.draftLoaded = true;
+  draftGet().then(function(D){
+    S.draft = D && D.user === myPhone() ? D : null;
+    if (S.draft && S.view==='home') render();
+  });
+}
+function hm(ms){ const d = new Date(ms); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function draftCard(){
+  ensureDraftLoaded();
+  const D = S.draft; if (!D || !D.form || D.user !== myPhone() || draftable()) return '';
+  const f = D.form, when = hm(D.at);
+  let what;
+  if (f.form==='piece') {
+    const d = donById(f.donationId); if (!d) return '';
+    const n = piecesOf(f.donationId).length;
+    what = esc(donName(d))+' · '+t('已保存 '+n+' 件 · 第 '+(n+1)+' 件填到一半（'+when+'）', n+' saved · item '+(n+1)+' half-done ('+when+')');
+  } else what = (f.donor ? esc(f.donor) : t('（还没填名字）','(no name yet)'))+' · '+t('第 1 步填到一半（'+when+'）','step 1 half-done ('+when+')');
+  return '<div class="draftc"><b>📝 '+t('有一份还没完成的登记','An entry isn\'t finished')+'</b>'+what+
+    '<div class="two" style="margin-top:10px"><button class="btn-sm" data-a="draftResume">'+t('继续','Carry on')+'</button>'+
+    '<button class="btn-sm out" data-a="draftDrop">'+t('不要了','Discard')+'</button></div></div>';
+}
+function resumeDraft(){
+  const D = S.draft; if (!D || !D.form) return;
+  const f = D.form;
+  if (f.form==='piece' && !donById(f.donationId)) { toast(t('那份记录已经不在了。','That record is no longer there.'), true); draftDel(); render(); return; }
+  const lists = [f.photos||[], (f.docs||{}).receipt||[], (f.docs||{}).certificate||[]];
+  lists.forEach(function(list){ list.forEach(function(e){ if (e.id && e.data) S.photoCache[e.id] = e.data; }); });
+  S.form = f; S.formBase = '';
+  lists.forEach(function(list){ list.forEach(function(e){ if (!e.id && e.data) startUpload(f, e); }); });
+  S.restored = { at: D.at, photos: (f.photos||[]).length };
+  S.stack = (D.stack && D.stack.length ? D.stack : [{view:'home', params:{}}]);
+  S.view = D.view; S.params = D.params || {};
+  try { history.pushState({inv:S.view}, ''); } catch (e) {}
+  render(); window.scrollTo(0,0);
+}
+function restoredNote(){
+  const R = S.restored; if (!R || !S.form) return '';
+  return '<div class="okfill" style="margin:0 0 14px">✓ '+t('已恢复你 '+hm(R.at)+' 填到一半的资料'+(R.photos?'（'+R.photos+' 张照片）':''), 'Picked up what you started at '+hm(R.at)+(R.photos?' ('+R.photos+' photo'+(R.photos>1?'s':'')+')':''))+'</div>';
+}
+function showLeaveSheet(){
+  const piece = S.form && S.form.form==='piece';
+  modalShow('<p class="h2">'+(piece ? t('这一件还没保存','This item isn\'t saved yet') : t('这份记录还没保存','This record isn\'t saved yet'))+'</p>'+
+    '<p style="margin:0 0 14px">'+t('要离开吗？','Leave it?')+'</p>'+
+    '<button class="btn" data-a="leaveStay">'+t('继续填','Keep going')+'</button>'+
+    '<button class="btn2" style="width:100%;margin:10px 0" data-a="leaveKeep">'+t('先存着，等下再继续','Keep it for later')+'</button>'+
+    '<button class="btn-out" style="color:var(--danger)" data-a="leaveDrop">'+(piece ? t('不要这一件','Discard this item') : t('不要这份','Discard this record'))+'</button>', 'sheet');
+}
+// The phone's own back button: catch it on a half-filled form, otherwise step back inside the app
+window.addEventListener('popstate', function(){
+  if (draftable() && formDirty()) { try { history.pushState({inv:S.view}, ''); } catch (e) {} showLeaveSheet(); return; }
+  if (DRAFT_VIEWS.indexOf(S.view) >= 0) { S.form = null; S.restored = null; back(); }
+  else if (S.stack.length && $('#modal') && $('#modal').hidden) back();
+});
 function renderRecvChips(){ const b = $('#recvChips'); if (b && S.form) b.innerHTML = recvChipsHtml(S.form); }
 
 function formProblem(msg){ showFormErr(msg); const e=$('#formErr'); if (e && e.scrollIntoView) e.scrollIntoView({block:'center'}); }
@@ -2643,10 +2840,33 @@ function openCodeChecks(){
     '<button class="btn-out" style="margin-top:12px" data-a="mClose">'+t('关闭','Close')+'</button></div>');
 }
 
+// 忘记密码 requests this person may approve (another 管理员's only if they're a 管理员 themselves)
+function resetReqs(){
+  if (!isLead()) return [];
+  const me = (S.user||{}).phone;
+  return (S.team||[]).filter(function(m){ return m.resetAsked && m.status==='active' && m.phone!==me && (m.role!=='admin' || isAdmin()); });
+}
+function resetCards(){
+  const L = resetReqs(); if (!L.length) return '';
+  return '<div class="todo" style="display:block;cursor:default"><b style="display:block;margin-bottom:4px">🔑 '+t(L.length+' 位要重设密码', L.length+' PIN reset'+(L.length>1?'s':'')+' asked for')+'</b>'+
+    L.map(function(m){
+      return '<div style="margin-top:8px">'+esc(m.name)+' · '+esc(prettyPhone(m.phone))+' · '+esc(m.resetAsked)+
+        '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn-sm" style="flex:1" data-a="member" data-p="'+esc(m.phone)+'" data-s="" data-r="" data-x="pin">'+t('批准','Approve')+'</button>'+
+        '<button class="btn-sm out" style="flex:1" data-a="dismissReset" data-p="'+esc(m.phone)+'">'+t('不是本人','Not them')+'</button></div></div>';
+    }).join('')+
+    '<p style="margin:8px 0 0;color:var(--muted)">'+t('批准后，对方再登入就设新密码。没听说对方忘了密码，就按「不是本人」。','Once approved, they choose a new PIN at their next sign-in. If you didn\'t hear they forgot it, tap "Not them".')+'</p></div>';
+}
+function dismissReset(el){
+  const phone = el.getAttribute('data-p');
+  modalSaving(t('保存中…','Saving…'));
+  api('setMember', S.token, phone, {dismissReset:true}).then(function(team){ S.team = team; saveCache(); modalClose(); render(); toast(t('已取消这个请求','Request waved off')); })
+    .catch(function(err){ modalFailed(err, function(){ dismissReset(el); }, true); });
+}
 function openMemberMenu(phone){
   const m = S.team.filter(function(x){ return x.phone===phone; })[0]; if (!m) return;
   const opts = [];
-  if (m.status==='off') opts.push(['active', '', t('重新启用','Switch back on')]);
+  if (m.role==='admin') { if (m.hasPin) opts.push(['', '', t('重设密码','Reset PIN'), 'pin']); }
+  else if (m.status==='off') opts.push(['active', '', t('重新启用','Switch back on')]);
   else {
     if (S.user && S.user.role==='admin' && m.status==='active') opts.push(['', 'admin', t('设为管理员','Make an admin'), 'askadmin']);
     if (m.role!=='poc') opts.push(['', 'poc', t('改为负责人','Make a lead')]);
@@ -2654,6 +2874,7 @@ function openMemberMenu(phone){
     if (m.hasPin) opts.push(['', '', t('重设密码','Reset PIN'), 'pin']);
     opts.push(['off', '', t('停用','Switch off')]);
   }
+  if (!opts.length) return;
   modalShow('<div class="mform"><p class="h2">'+esc(m.name)+'</p><p class="sub" style="margin:-6px 0 8px">'+esc(prettyPhone(m.phone))+' · '+(m.status==='off'?t('已停用','Off'):roleLabel(m.role))+'</p>'+
     opts.map(function(o){ return '<button class="mi'+(o[0]==='off'?' red':'')+'" data-a="'+(o[3]==='askadmin'?'askAdmin':'member')+'" data-p="'+esc(m.phone)+'" data-s="'+o[0]+'" data-r="'+o[1]+'" data-x="'+(o[3]||'')+'"><span>'+o[2]+'</span>'+icon('chev',18)+'</button>'; }).join('')+
     (m.hasPin ? '<p class="sub" style="margin-top:8px">'+t('重设密码会让对方在所有手机登出，下次登入时再设新密码。','Resetting signs them out on every phone; they choose a new PIN next time.')+'</p>' : '')+
@@ -2663,17 +2884,17 @@ function openMemberMenu(phone){
 function askAdmin(phone){
   const m = S.team.filter(function(x){ return x.phone===phone; })[0]; if (!m) return;
   modalShow('<div class="mform"><p class="h2">'+t('设 '+esc(m.name)+' 为管理员？','Make '+esc(m.name)+' an admin?')+'</p>'+
-    '<p style="margin:0 0 10px">'+t('管理员可以做负责人能做的一切，也看得到匿名供养者的资料，还可以把别人设为管理员。','An admin can do everything a lead can, sees anonymous donors\' details, and can make others admins.')+'</p>'+
-    '<div class="note" style="white-space:normal;margin-bottom:12px">'+t('设了之后，app 里<b>任何人都不能</b>把管理员改回、停用或重设密码。要改的话，请联系 Zoey，在表格里改。','Once done, <b>no one</b> can change, switch off or reset an admin in the app. To change it, contact Zoey to do it in the Sheet.')+'</div>'+
+    '<p style="margin:0 0 10px">'+t('管理员可以做负责人能做的一切，还可以把别人设为管理员。','An admin can do everything a lead can, and can make others admins.')+'</p>'+
+    '<div class="note" style="white-space:normal;margin-bottom:12px">'+t('设了之后，app 里<b>任何人都不能</b>把管理员改回或停用（只有其他管理员可以帮忙重设密码）。要改的话，请联系 Zoey，在表格里改。','Once done, <b>no one</b> can change or switch off an admin in the app (only another admin can reset their PIN). To change it, contact Zoey to do it in the Sheet.')+'</div>'+
     '<button class="btn" data-a="member" data-p="'+esc(m.phone)+'" data-s="" data-r="admin" data-x="">'+t('确定，设为管理员','Yes, make an admin')+'</button>'+
     '<button class="btn-out" style="margin-top:10px" data-a="mClose">'+t('取消','Cancel')+'</button></div>');
 }
 function rolesHelp(){
   return '<div class="pad"><div class="sec">'+t('各角色可以做什么','What each role can do')+'</div>'+
-    '<div class="card" style="cursor:default"><b>'+t('管理员','Admin')+'</b><span class="s">'+t('负责人能做的一切，加上：看得到匿名供养者的名字和电话；可以把别人设为管理员。管理员在 app 里不能被更改或停用，只能在表格里改。',
-      'Everything a lead can do, plus: sees anonymous donors\' names and numbers; can make others admins. Admins can\'t be changed or switched off in the app, only in the Sheet.')+'</span></div>'+
-    '<div class="card" style="cursor:default"><b>'+t('负责人','Lead')+'</b><span class="s">'+t('看得到所有供养记录、供养者资料和估价（匿名的只显示「善信」）；批准、停用义工，重设密码；修改和删除记录；交接、存放处、供养牌、统计。',
-      'Sees every record, donor details and values (anonymous donors show as 善信); approves and switches off volunteers, resets PINs; edits and removes records; hand-overs, storage, tags, stats.')+'</span></div>'+
+    '<div class="card" style="cursor:default"><b>'+t('管理员','Admin')+'</b><span class="s">'+t('负责人能做的一切，加上：可以把别人设为管理员，也可以帮其他管理员重设密码。管理员在 app 里不能被更改或停用，只能在表格里改。',
+      'Everything a lead can do, plus: can make others admins, and reset another admin\'s PIN. Admins can\'t be changed or switched off in the app, only in the Sheet.')+'</span></div>'+
+    '<div class="card" style="cursor:default"><b>'+t('负责人','Lead')+'</b><span class="s">'+t('看得到所有供养记录、供养者资料和估价（包括不具名的）；批准、停用义工，重设密码；修改和删除记录；交接、存放处、供养牌、统计。',
+      'Sees every record, donor details and values (anonymous donors included); approves and switches off volunteers, resets PINs; edits and removes records; hand-overs, storage, tags, stats.')+'</span></div>'+
     '<div class="card" style="cursor:default"><b>'+t('收集义工','Collector')+'</b><span class="s">'+t('登记供养和供品；只看得到自己登记的，当天可以修改；可以为自己登记的供品印供养牌、交接、搬存放处。',
       'Records donations and items; sees only their own, and can edit them on the same day; can print tags for, hand over and move their own items.')+'</span></div></div>';
 }
@@ -2862,7 +3083,7 @@ function submitItem(){
     if (!f.id) { const ty = S.typed[saved.donationId] = S.typed[saved.donationId] || {}; (ty.values = ty.values || {})[saved.id] = f.value; }
     S.form = null;
     if (f.id) back();
-    else go('saved', {id:saved.id}, {replace:true});
+    else { draftDel(); go('saved', {id:saved.id}, {replace:true}); }
   }, f.id ? function(saved){ return saved.ref; } : null);
 }
 /* ───────── Signing on the phone ───────── */
@@ -2989,6 +3210,7 @@ function submitDonation(){
     upsert(S.donations, saved); S.donations.sort(byDonDate); saveCache();
     S.form = null;
     if (f.id) { back(); return; }
+    draftDel();
     S.typed[saved.id] = { donor:f.donor, donorPhone:f.donorPhone, isStudent:f.isStudent==='Yes', studentId:f.isStudent==='Yes'?f.studentId:'', values:{} };
     // Back from the first piece goes to the donation, then Home
     openItemForm(null, saved.id);
@@ -3052,6 +3274,8 @@ document.addEventListener('click', function(e){
     }
     case 'home': goHome(); break;
     case 'back':
+      if (draftable() && formDirty()) { showLeaveSheet(); break; }
+      S.restored = null;
       if (S.view==='placeForm' && S.params.fromItem && S.itemDraft) { S.form = S.itemDraft; S.itemDraft = null; }
       else if (FORM_VIEWS.indexOf(S.view) >= 0) S.form = null;
       back(); break;
@@ -3239,6 +3463,15 @@ document.addEventListener('click', function(e){
     case 'memberMenu': openMemberMenu(el.getAttribute('data-p')); break;
     case 'askAdmin': askAdmin(el.getAttribute('data-p')); break;
     case 'member': setMember(el); break;
+    case 'dismissReset': dismissReset(el); break;
+    case 'forgotPin': {
+      const ph = ($('#phoneIn')||{}).value || '', er = $('#loginErr');
+      if (ph.replace(/\D/g,'').length < 8) { if (er) { er.textContent = t('请先输入你的手机号码，再按「忘记密码？」','Enter your mobile number first, then tap "Forgot your PIN?"'); er.hidden = false; } break; }
+      el.disabled = true;
+      api('requestPinReset', ph).then(function(){ S.pendingPhone = ph; S.view = 'forgotSent'; render(); window.scrollTo(0,0); })
+        .catch(function(err){ el.disabled = false; if (er) { er.textContent = errMsg(err); er.hidden = false; } });
+      break;
+    }
     case 'openItem': go('item', {id:id}); break;
     case 'openPlace': if (placeById(id)) go('place', {id:id}); break;
     case 'openDonation': if (donById(id)) go('donation', {id:id}); break;
@@ -3337,6 +3570,14 @@ document.addEventListener('click', function(e){
     case 'vZoom': { const sc = el.closest('.vsc'); if (!sc) break; const on = !sc.classList.contains('zoom'); sc.classList.toggle('zoom', on);
       if (on) { sc.scrollLeft = (sc.scrollWidth - sc.clientWidth) / 2; sc.scrollTop = (sc.scrollHeight - sc.clientHeight) / 2; } break; }
     case 'recvMore': S.recvAll = true; renderRecvChips(); break;
+    case 'useLast': useLastDetails(); break;
+    case 'leaveStay': modalClose(); break;
+    case 'leaveKeep': modalClose(); clearTimeout(draftTimer); draftNow(); S.form = null; S.restored = null; back(); toast(t('已存着，首页可以继续','Kept: carry on from Home')); break;
+    case 'leaveDrop': modalClose(); draftDel(); S.form = null; back(); break;
+    case 'draftResume': resumeDraft(); break;
+    case 'draftDrop': armOrRun(el, t('再点一次：不要了','Tap again to discard'), function(){ draftDel(); render(); }); break;
+    case 'anonAns': S.form.anonAnswered = true; S.form.anonymous = el.getAttribute('data-v')==='yes'; render(); break;
+    case 'againDonor': { const d = donById(id); if (d) againFrom(d); break; }
     case 'anonToggle': S.form.anonymous = !S.form.anonymous; el.classList.toggle('on', S.form.anonymous); el.setAttribute('aria-checked', S.form.anonymous ? 'true' : 'false'); break;
     case 'coverPhoto': {
       const i = Number(el.getAttribute('data-i'));
@@ -3372,6 +3613,8 @@ document.addEventListener('input', function(e){
     S.form[f] = tg.value; showFormErr('');
     if (f==='name' && S.form.form==='piece' && !S.form.id) { autoCodes(S.form); renderCodeBox(); }
     if (S.form.form==='donation') refreshFoldChips();
+    if (S.form.form==='donation' && (f==='donor' || f==='donorPhone')) queueDonorLookup(f);
+    draftTouch();
     if (f==='receivedBy') { tg.classList.remove('need'); renderRecvChips(); }
   }
 });
@@ -3402,6 +3645,7 @@ document.addEventListener('change', function(e){
   }
   const f = tg.getAttribute && tg.getAttribute('data-f');
   if (f && S.form) S.form[f] = tg.value;
+  draftTouch();
 });
 document.addEventListener('submit', function(e){
   e.preventDefault();
