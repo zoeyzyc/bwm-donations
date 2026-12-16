@@ -1218,8 +1218,8 @@ document.addEventListener('touchend', function(e){
 /* ───────── Navigation ───────── */
 const TAB_OF = { home:'home', formWay:'home', donationForm:'home', itemForm:'home', saved:'home', finish:'home',
                  items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations', printBlank:'home', returnForm:'items', returnView:'items', printReturn:'items',
-                 places:'places', place:'places', placeForm:'places', team:'team', stats:'home', prayer:'home', printTags:'home', tagPick:'home', hang:'home', report:'home', handMany:'home', docMiss:'home', moveMany:'places', sign:'donations' };
-const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm','returnForm','handMany','moveMany','tagPick'];
+                 places:'places', place:'places', placeForm:'places', team:'team', addMember:'team', stats:'home', prayer:'home', printTags:'home', tagPick:'home', hang:'home', report:'home', handMany:'home', docMiss:'home', moveMany:'places', sign:'donations' };
+const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm','returnForm','handMany','moveMany','tagPick','addMember'];
 const OPEN_VIEWS = ['loading','login','register','pending','setpin','forgotSent'];
 function go(view, params, opts){
   opts = opts || {};
@@ -2318,6 +2318,34 @@ const VIEWS = {
       (list.length ? list.map(itemRow).join('') : '<div class="empty" style="padding-top:12px">'+t('这里还没有供品','Nothing stored here yet')+'</div>');
   },
 
+  addMember: function(){
+    const F = S.form; if (!F || F.form!=='addmember') return VIEWS.team();
+    const roleName = function(r){ return r==='admin' ? t('管理员','Admin') : r==='poc' ? t('负责人','Lead') : t('收集义工','Collector'); };
+    if (F.done) {
+      const D = F.done, digits = String(D.phone).replace(/\D/g,''), nm = /大德$/.test(D.name) ? D.name : D.name + '大德';
+      const url = location.origin + location.pathname;
+      const msg = t(nm+'吉祥！已经帮您加入「供金饰百宝」app（'+roleName(D.role)+'）。\n打开：'+url+'\n用您的手机号码登入，第一次密码留空，再设自己的 6 位数密码。感恩！',
+                    'Dear '+D.name+', you have been added to the 供金饰百宝 app ('+roleName(D.role)+').\nOpen: '+url+'\nSign in with your mobile number, leave the PIN empty the first time, then choose your own 6-digit PIN. Thank you!');
+      const wa = 'https://wa.me/' + (digits.length === 8 ? '65' + digits : digits) + '?text=' + encodeURIComponent(msg);
+      return topBar(t('已加入 ✓','Added ✓'), {k: t('团队','Team')})+'<div class="pad">'+
+        '<div class="card" style="cursor:default;display:flex;justify-content:space-between;align-items:center"><span><b>'+esc(D.name)+'</b><span class="s">'+esc(prettyPhone(D.phone))+'</span></span><span class="rolepill '+(D.role==='volunteer'?'rp-vol':'rp-poc')+'">'+roleName(D.role)+'</span></div>'+
+        '<a class="btn" style="display:block;text-align:center;text-decoration:none;margin:12px 0" href="'+esc(wa)+'" target="_blank" rel="noopener">💬 '+t('WhatsApp 告诉 '+nm,'Tell '+D.name+' on WhatsApp')+'</a>'+
+        '<div class="note" style="white-space:normal">'+t('讯息已写好：怎么登入、第一次密码留空、自己设密码。','The message is written for you: how to sign in, leave the PIN empty the first time, choose their own PIN.')+'</div>'+
+        '<button class="btn2" style="width:100%;margin-top:12px" data-a="openAddMember">＋ '+t('再加一位','Add another')+'</button>'+
+        '<button class="btn-out" style="margin-top:10px" data-a="tab" data-t="team">'+t('回团队','Back to the team')+'</button></div>';
+    }
+    const seg = function(v){ return '<button type="button" class="'+(F.role===v?'on':'')+'" data-a="amRole" data-v="'+v+'">'+roleName(v)+'</button>'; };
+    return topBar(t('加一位义工','Add someone'), {k: t('团队','Team')})+'<form class="pad" id="addMemberEl" novalidate>'+
+      '<div class="field">'+lbl(t('名字','Name'),'req')+'<input class="in" data-f="name" value="'+esc(F.name)+'" maxlength="60" autocomplete="off"></div>'+
+      '<div class="field">'+lbl(t('手机号码','Mobile number'),'req')+'<input class="in" data-f="phone" type="tel" inputmode="tel" value="'+esc(F.phone)+'" placeholder="9123 4567" autocomplete="off"></div>'+
+      '<div class="field">'+lbl(t('角色','Role'),'')+'<div class="seg">'+seg('volunteer')+seg('poc')+(isAdmin() ? seg('admin') : '')+'</div>'+
+        '<p class="sub" style="margin:6px 0 0">'+(F.role==='admin' ? t('管理员：什么都能看、能改，包括重设别人的密码。','Admin: can see and change everything, including resetting PINs.') : F.role==='poc' ? t('负责人：看得到所有供养记录、价值和不具名供养者。','Lead: sees every record, values and anonymous donors.') : t('收集义工：登记供养，只看到自己登记的。','Collector: records donations and sees their own.'))+'</p></div>'+
+      '<p class="err-text" id="formErr" hidden></p>'+
+      '<button class="btn" id="saveBtn" type="submit">'+t('加入团队','Add to the team')+'</button>'+
+      '<div class="note" style="white-space:normal;margin-top:12px">'+t('加好后，请对方用这个号码登入：<b>第一次密码留空</b>，自己设 6 位数密码。不用等批准。','Once added, they sign in with this number: <b>leave the PIN empty the first time</b> and choose their own 6-digit PIN. No approval needed.')+'</div>'+
+      '</form>';
+  },
+
   team: function(){
     const mineP = String(S.phone||'').replace(/\D/g,'').replace(/^65(?=\d{8}$)/,'');
     const pend = S.team.filter(function(m){ return m.status==='pending'; });
@@ -2326,7 +2354,8 @@ const VIEWS = {
     const order = { admin:0, poc:1, staff:1, volunteer:2 };
     act.sort(function(a,b){ return (order[a.role]||2)-(order[b.role]||2) || a.name.localeCompare(b.name); });
     function pill(m){ return '<span class="rolepill '+(m.status==='off'?'rp-off':(m.role==='volunteer'?'rp-vol':'rp-poc'))+'">'+(m.status==='off'?t('已停用','Off'):roleLabel(m.role))+'</span>'; }
-    let h = topBar(t('团队','Team'), {back:false, k: t('义工与权限','Volunteers and access')})+'<div class="pad">';
+    let h = topBar(t('团队','Team'), {back:false, k: t('义工与权限','Volunteers and access')})+'<div class="pad">'+
+      (isLead() ? '<button class="btn" style="width:100%;margin-bottom:4px" data-a="openAddMember">＋ '+t('加人','Add someone')+'</button>' : '');
     h += '<div class="sec">'+t('等批准','Waiting for approval')+'</div>';
     h += pend.length ? pend.map(function(m){
       return '<div class="card" style="cursor:default"><b>'+esc(m.name)+'</b><span class="s">'+esc(prettyPhone(m.phone))+(m.joined?' · '+esc(m.joined):'')+'</span>'+
@@ -3386,6 +3415,20 @@ function runSave(retryFn, call, onSaved, label){
     modalFailed(err, retryFn);
   });
 }
+function submitAddMember(){
+  const F = S.form; if (!F || F.form!=='addmember' || S.saving) return;
+  const name = String(F.name||'').trim(), ph = String(F.phone||'').replace(/\D/g,'').replace(/^65(?=\d{8}$)/,'');
+  if (!name) return formProblem(t('请填写名字。','Enter their name.'));
+  if (ph.length < 8) return formProblem(errMsg('PHONE_INVALID'));
+  S.saving = true; modalSaving(t('保存中…','Saving…'));
+  api('addMember', S.token, { name: name, phone: ph, role: F.role }).then(function(team){
+    S.saving = false; modalClose(); if (Array.isArray(team)) S.team = team; saveCache();
+    F.done = { name: name, phone: ph, role: F.role }; render(); window.scrollTo(0,0);
+  }).catch(function(err){
+    S.saving = false; modalClose();
+    formProblem(errCode(err)==='ALREADY_REGISTERED' ? t('这个号码已经在团队里了（或在等批准）。','This number is already in the team (or waiting for approval).') : errMsg(err));
+  });
+}
 function upsert(list, saved){ const i = list.findIndex(function(x){return x.id===saved.id;}); if (i>=0) list[i] = saved; else list.push(saved); }
 
 function submitItem(){
@@ -3833,6 +3876,8 @@ document.addEventListener('click', function(e){
     case 'memberMenu': openMemberMenu(el.getAttribute('data-p')); break;
     case 'askAdmin': askAdmin(el.getAttribute('data-p')); break;
     case 'member': setMember(el); break;
+    case 'openAddMember': S.form = { form:'addmember', name:'', phone:'', role:'volunteer' }; if (S.view==='addMember') render(); else go('addMember', {}); break;
+    case 'amRole': if (S.form && S.form.form==='addmember') { S.form.role = el.getAttribute('data-v'); render(); } break;
     case 'dismissReset': dismissReset(el); break;
     case 'forgotPin': {
       const ph = ($('#phoneIn')||{}).value || '', er = $('#loginErr');
@@ -4042,6 +4087,7 @@ document.addEventListener('submit', function(e){
   if (id==='donationFormEl') return submitDonation();
   if (id==='handFormEl') return submitHand();
   if (id==='handManyEl') return submitHandMany();
+  if (id==='addMemberEl') return submitAddMember();
   if (id==='moveManyEl') return submitMoveMany();
   if (id==='returnFormEl') return submitReturn();
 });
