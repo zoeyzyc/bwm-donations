@@ -76,8 +76,8 @@
   /* 供养牌 layout, in tag millimetres (--u): 1mm when printed, scaled to the card width on screen */
   .tagbig{position:relative;width:100%;max-width:420px;aspect-ratio:45/25;background:center/100% 100% no-repeat;border-radius:4px;container-type:inline-size;--u:calc(100cqw / 45)}
   .tagcell{--u:1mm}
-  .tagbig .tn,.tagcell .tn{position:absolute;bottom:calc(var(--u) * 13.5);text-align:center;font-family:"Noto Serif SC","Songti SC","STSong",var(--serif),serif;font-weight:700;color:#1f3a34;line-height:1.06;white-space:nowrap;transform-origin:50% 100%}
-  .tagbig .tr,.tagcell .tr{position:absolute;top:calc(var(--u) * 14.3);text-align:center;font-family:"Noto Serif SC","Songti SC","STSong",var(--serif),serif;font-weight:700;color:#3c2d14;line-height:1.1;white-space:nowrap;transform-origin:50% 0}
+  .tagbig .tn,.tagcell .tn{position:absolute;bottom:calc(var(--u) * 13.5);text-align:center;font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,serif;font-weight:700;color:#1f3a34;line-height:1.06;white-space:nowrap;transform-origin:50% 100%}
+  .tagbig .tr,.tagcell .tr{position:absolute;top:calc(var(--u) * 14.3);text-align:center;font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,serif;font-weight:700;color:#3c2d14;line-height:1.1;white-space:nowrap;transform-origin:50% 0}
   .tagsheets{display:none}
   .pray-card{display:flex;align-items:center;gap:12px;width:100%;background:var(--navy);border:1.5px solid var(--gold);border-radius:16px;padding:14px 16px;margin-bottom:14px;color:var(--cream);text-align:left;cursor:pointer;font:inherit}
   .pray-card .i{color:var(--gold);flex:none}.pray-card b{display:block;font-family:var(--serif);color:var(--gold);font-size:20px;letter-spacing:1px}.pray-card small{font-size:16px;color:#d9cfbb}
@@ -405,7 +405,7 @@
   .r1form .ln{display:inline-block;border-bottom:1px solid #444;min-height:1.2em;padding-bottom:1px;line-height:1.3;max-width:100%}
   .r1form .r1sm{margin:0 0 6px}
   .r1form small{font-size:inherit;font-weight:400}
-  @media screen and (max-width:700px){.r1form .r1part,.r1form .r1part tbody,.r1form .r1part tr{display:block}.r1form .r1part td{display:inline-block;padding:6px 8px 2px 0}.r1form .r1part td.k{display:block;padding-top:10px}.r1form .r1part .ln{min-width:12em !important}}
+  @media screen and (max-width:700px){#app .r1form .r1part,#app .r1form .r1part tbody,#app .r1form .r1part tr{display:block}#app .r1form .r1part td{display:inline-block;padding:6px 8px 2px 0}#app .r1form .r1part td.k{display:block;padding-top:10px}#app .r1form .r1part .ln{min-width:12em !important}}
   .r1form .r1scroll{overflow-x:auto}
   .r1form table.r1items,.r1form table.r1ack{width:100%;min-width:760px;border-collapse:collapse;table-layout:fixed}
   .r1form .r1items th,.r1form .r1ack th{background:#1f3a5f;color:#fff;padding:6px;border:1px solid #1f3a5f;line-height:1.3;font-weight:700}
@@ -432,6 +432,8 @@
   .slipprint .off{font-weight:700;color:#7a1f1f}
   .blankway{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:2px dashed var(--gold,#b8862b);border-radius:16px;padding:14px 16px;margin:-4px 0 14px;background:var(--card);cursor:pointer;color:inherit;font-size:16px}
   .blankway b{display:block;font-size:17px}
+  .pbar{display:flex;gap:8px}.pbar .btn,.pbar .btn2{flex:1;margin:0;padding:12px 8px;width:auto}
+  .pdfmode{position:fixed;left:-20000px;top:0;background:#fff;color:#000}
   @media print{
     .noprint,.tabs,.toast,.modal,.top{display:none !important}
     .tagsheets{display:block !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -1179,7 +1181,9 @@ function textEm(txt, family){
   // fallback estimate: Chinese characters 1em, everything else about 0.6em
   return Array.from(txt).reduce(function(n, ch){ return n + (/[⺀-鿿豈-﫿]/.test(ch) ? 1 : 0.6); }, 0);
 }
-const TAG_NAME_FONT = '"Noto Serif SC","Songti SC","STSong",serif';
+// Must be exactly the font list the tag text is printed with (.tn / .tr), or the fitting is off
+const TAG_NAME_FONT = '"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,serif';
+const TAG_SAFE = 1.04;   // a little room, in case the printer's font runs slightly wider
 const TAG_REF_FONT = TAG_NAME_FONT;   // same font as the name
 // Fit text into a box (tag mm): as big as allowed, squeezed sideways up to minSq before getting smaller.
 function tagFit(em, boxW, maxF, minSq){
@@ -1198,20 +1202,20 @@ function tagHtml(it, cls, pos){
   const nm = tagName(d).trim();
   // name: on the line, 4.6–25.8 mm across, up to 4.8 mm tall (about the size of the printed 供养)
   const NW = 20.6, NL = 4.9;
-  let one = tagFit(textEm(nm, TAG_NAME_FONT), NW, 4.8, 0.86), nameHtml = esc(nm), nameFit = one;
+  let one = tagFit(textEm(nm, TAG_NAME_FONT) * TAG_SAFE, NW, 4.8, 0.86), nameHtml = esc(nm), nameFit = one;
   const words = nm.split(/\s+/);
   if (one.f < 3.4 && words.length > 1) {
     // long names: two lines, split where the two halves are most even
     let best = null;
     for (let i = 1; i < words.length; i++) {
       const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
-      const em = Math.max(textEm(a, TAG_NAME_FONT), textEm(b, TAG_NAME_FONT));
+      const em = Math.max(textEm(a, TAG_NAME_FONT), textEm(b, TAG_NAME_FONT)) * TAG_SAFE;
       if (!best || em < best.em) best = { a: a, b: b, em: em, fit: tagFit(em, NW, 3.0, 0.86) };
     }
     if (best && best.fit.f > one.f) { nameHtml = esc(best.a)+'<br>'+esc(best.b); nameFit = best.fit; }
   }
   // serial number: centred on the cream label (3.6–34.5 mm), 5.85–32.25 mm wide so it clears the gold border, up to 4.4 mm tall
-  const refFit = tagFit(textEm(String(it.ref), TAG_REF_FONT), 26.4, 4.4, 0.86);
+  const refFit = tagFit(textEm(String(it.ref), TAG_REF_FONT) * TAG_SAFE, 26.4, 4.4, 0.86);
   return '<div class="'+cls+'" style="background-image:url('+TAG_ART+')'+(pos||'')+'">'+
     '<span class="tn" style="'+tagBox(NL, NW, nameFit)+'">'+nameHtml+'</span>'+
     '<span class="tr" style="'+tagBox(5.85, 26.4, refFit)+'">'+esc(it.ref)+'</span></div>';
@@ -1845,7 +1849,7 @@ const VIEWS = {
     const sz = tagSize(), pages = Math.ceil(list.length / tagsPerPage());
     const seg = function(v, label){ return '<button class="'+(sz===v?'on':'')+'" data-a="tagSize" data-v="'+v+'">'+label+'</button>'; };
     return topBar(t('供养牌','Tags'), {k: t(list.length+' 张 · '+pages+' 页 '+sz, list.length+' tag'+(list.length>1?'s':'')+' · '+pages+' '+sz+' page'+(pages>1?'s':'')),
-                  right:'<button class="btn gold" style="width:auto;padding:10px 16px" data-a="doPrintTags">'+t('打印','Print')+'</button>'})+
+                })+printBar('<button class="btn" data-a="doPrintTags">🖨 '+t('打印','Print')+'</button>')+
       '<div class="pad noprint">'+
       '<div class="seg" style="margin-bottom:12px">'+seg('A5', t('A5 横向 · 每页 20','A5 landscape · 20/page'))+seg('A4', t('A4 · 每页 44','A4 · 44/page'))+'</div>'+
       '<div class="note" style="white-space:normal">'+t('请用 <b>240gsm 珠光纸</b>（'+sz+'）。打印时比例选「实际大小」或 100%，不要「缩放以适合」。每张牌 4.5 × 2.5 厘米，沿裁切线剪开。',
@@ -1933,7 +1937,7 @@ const VIEWS = {
       if (!sig) { loadSigs(d); return topBar(t('打印表格','Print the form'))+'<div class="center"><p>'+t('载入签名…','Loading signatures…')+'</p></div>'; }
     }
     const title = copy==='Donor' ? t('供养者存执','Donor\'s copy') : copy==='Office' ? t('寺院存档','Office copy') : t('打印表格','Print the form');
-    return topBar(title, {right:'<button class="btn gold" style="width:auto;padding:10px 16px" data-a="'+(copy?'doPrintCopy':'doPrint')+'" data-id="'+esc(d.id)+'" data-v="'+copy+'">'+t('打印','Print')+'</button>'})+
+    return topBar(title)+printBar('<button class="btn" data-a="'+(copy?'doPrintCopy':'doPrint')+'" data-id="'+esc(d.id)+'" data-v="'+copy+'">🖨 '+t('打印','Print')+'</button>')+
       (copy==='Office' ? '<div class="pad noprint" style="padding-bottom:0"><div class="note" style="white-space:normal">'+t('印好后，把原始单据、证书夹在后面一起存档。','After printing, clip the original receipts and certificates behind it and file them together.')+'</div></div>' : '')+
       formSheet({ donor:d.donor || typed.donor || '', phone:d.donorPhone || typed.donorPhone || '', anonymous:d.anonymous, date:d.date,
                   isStudent:stu, studentId:d.studentId || typed.studentId || '', rows:rows,
@@ -1943,7 +1947,7 @@ const VIEWS = {
 
   printBlank: function(){
     const slip = S.params.kind === 'return';
-    return topBar(t('空白表格','Blank form'), {right:'<button class="btn gold" style="width:auto;padding:10px 16px" data-a="doPrint">'+t('打印','Print')+'</button>'})+
+    return topBar(t('空白表格','Blank form'))+printBar('<button class="btn" data-a="doPrint">🖨 '+t('打印','Print')+'</button>')+
       '<div class="pad noprint" style="padding-bottom:0"><div class="bseg"><button class="'+(slip?'':'on')+'" data-a="blankKind" data-v="">'+t('供养表 · A4 横向','Donation · A4 wide')+'</button>'+
       '<button class="'+(slip?'on':'')+'" data-a="blankKind" data-v="return">'+t('退还单 · A5','Return slip · A5')+'</button></div>'+
       '<p class="sub" style="margin:0">'+(slip ? t('一页 A5。退还时供养者签收，再拍照存档。','One A5 page. The donor signs it on return; then photograph it.')
@@ -1991,7 +1995,7 @@ const VIEWS = {
 
   printReturn: function(){
     const r = retById(S.params.id); if (!r) return '<div class="empty">'+t('找不到','Not found')+'</div>';
-    return topBar(t('退还单','Return slip'), {right:'<button class="btn gold" style="width:auto;padding:10px 16px" data-a="doPrint">'+t('打印','Print')+'</button>'})+
+    return topBar(t('退还单','Return slip'))+printBar('<button class="btn" data-a="doPrint">🖨 '+t('打印','Print')+'</button>')+
       '<p class="sub noprint" style="padding:12px 16px 0;margin:0">'+t('一页 A5。','One A5 page.')+'</p>'+returnSheet(r);
   },
 
@@ -2207,6 +2211,154 @@ function setPageSize(){
   const a5 = S.view==='printReturn' || (S.view==='printBlank' && S.params.kind==='return');
   st.textContent = S.view==='printTags' ? '@media print{@page{size:' + (tagSize()==='A5' ? 'A5 landscape' : 'A4 portrait') + ';margin:0}}'
     : '@media print{@page{size:' + (a5 ? 'A5;margin:8mm' : 'A4 landscape;margin:8mm 11mm') + '}}';
+}
+/* ───────── PDF (for when a computer can't print, or to send the form on) ─────────
+   Loads two small libraries only when asked, lays the printout out at its paper size using the
+   same print styles, and turns each page into a PDF page. */
+const PDF_LIBS = [
+  ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H'],
+  ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk']
+];
+let pdfLibsP = null;
+function pdfLibs(){
+  if (window.html2canvas && window.jspdf) return Promise.resolve();
+  return pdfLibsP || (pdfLibsP = Promise.all(PDF_LIBS.map(function(l){ return new Promise(function(res, rej){
+    const sc = document.createElement('script'); sc.src = l[0]; sc.integrity = l[1]; sc.crossOrigin = 'anonymous';
+    sc.onload = res; sc.onerror = function(){ rej(new Error('PDF_LIB')); }; document.head.appendChild(sc);
+  }); })).catch(function(e){ pdfLibsP = null; throw e; }));
+}
+// The print styles, copied so they also apply inside .pdfmode on screen
+function pdfStyles(){
+  if (document.getElementById('pdfCss')) return;
+  let out = '';
+  Array.from(document.styleSheets).forEach(function(sh){
+    let rules; try { rules = sh.cssRules; } catch (e) { return; }
+    Array.from(rules || []).forEach(function(r){
+      if (!r.media || !/print/.test(r.media.mediaText) || /pageSize/.test((sh.ownerNode||{}).id||'')) return;
+      Array.from(r.cssRules).forEach(function(x){
+        if (x.selectorText) out += x.selectorText.split(',').map(function(q){ return '.pdfmode '+q.trim(); }).join(',')+'{'+x.style.cssText+'}\n';
+      });
+    });
+  });
+  const st = document.createElement('style'); st.id = 'pdfCss'; st.textContent = out; document.head.appendChild(st);
+}
+// Paper for the screen we're on: size, way round, margins (mm), and the file name
+function pdfPaper(){
+  const v = S.view;
+  if (v === 'printTags') { const a5 = tagSize()==='A5'; return { fmt: a5?'a5':'a4', land: a5, m: [0,0], tags: true,
+    name: '供养牌_'+tagListFor(S.params).length+'张_'+tagSize() }; }
+  if (v === 'printReturn' || (v === 'printBlank' && S.params.kind === 'return')) return { fmt:'a5', land:false, m:[8,8],
+    name: v === 'printBlank' ? '空白退还单' : '退还单_'+todayIso() };
+  if (v === 'printBlank') return { fmt:'a4', land:true, m:[11,8], name:'空白供养表格' };
+  const d = donById(S.params.id), first = d ? piecesOf(d.id)[0] : null, copy = S.params.copy;
+  return { fmt:'a4', land:true, m:[11,8], name: (copy==='Donor' ? '供养者存执' : copy==='Office' ? '寺院存档' : '供养表格')+'_'+(d ? d.dateIso : todayIso())+(first ? '_'+first.ref.replace(/\//g,'-') : '') };
+}
+function makePdf(){
+  const P = pdfPaper(), main = document.querySelector('main');
+  const pw = P.fmt==='a4' ? (P.land?297:210) : (P.land?210:148), ph = P.fmt==='a4' ? (P.land?210:297) : (P.land?148:210);
+  const cw = pw - 2*P.m[0], chh = ph - 2*P.m[1];
+  return pdfLibs().then(function(){
+    pdfStyles();
+    const box = document.createElement('div'); box.className = 'pdfmode'; box.style.width = cw+'mm';
+    const cl = main.cloneNode(true); cl.querySelectorAll('.noprint,.top,.tabs').forEach(function(e){ e.remove(); });
+    box.appendChild(cl); document.body.appendChild(box);
+    const doc = new window.jspdf.jsPDF({ orientation: P.land?'landscape':'portrait', unit:'mm', format: P.fmt, compress: true });
+    const opt = { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false };
+    function addImg(canvas, first){ if (!first) doc.addPage(P.fmt, P.land?'landscape':'portrait');
+      doc.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', P.m[0], P.m[1], cw, canvas.height * cw / canvas.width); }
+    let job;
+    if (P.tags) {
+      const pages = Array.from(box.querySelectorAll('.tagpage'));
+      job = pages.reduce(function(pr, pg, i){ return pr.then(function(){ return window.html2canvas(pg, opt).then(function(c){ addImg(c, i===0); }); }); }, Promise.resolve());
+    } else {
+      job = window.html2canvas(box, opt).then(function(c){
+        const pxPerMm = c.width / cw, sliceH = Math.floor(chh * pxPerMm);
+        if (c.height <= sliceH * 1.05) {   // within 5% of one page: shrink a touch so it stays on one page, like the printout
+          const k = Math.min(1, sliceH / c.height);
+          doc.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', P.m[0] + cw * (1 - k) / 2, P.m[1], cw * k, c.height * cw * k / c.width);
+          return;
+        }
+        const n = Math.ceil((c.height - 2) / sliceH);
+        for (let i = 0; i < n; i++) {
+          const part = document.createElement('canvas'), h = Math.min(sliceH, c.height - i*sliceH);
+          part.width = c.width; part.height = h; part.getContext('2d').drawImage(c, 0, i*sliceH, c.width, h, 0, 0, c.width, h);
+          addImg(part, i===0);
+        }
+      });
+    }
+    return job.then(function(){ box.remove(); return { blob: doc.output('blob'), name: P.name+'.pdf', pages: doc.getNumberOfPages(), paper: P.fmt.toUpperCase() }; },
+                    function(e){ box.remove(); throw e; });
+  });
+}
+// Who the PDF is for (donation form / donor's copy, or the return slip), when we may see their contact
+function pdfDonor(){
+  let name = '', phone = '', what = '';
+  if (S.view === 'printForm') {
+    const d = donById(S.params.id); if (!d || d.contactHidden) return null;
+    name = d.nameHidden ? '' : (d.donor || ''); phone = d.donorPhone || ''; what = t('供品供养及接收确认表','donation and acknowledgement form');
+  } else if (S.view === 'printReturn') {
+    const r = retById(S.params.id); if (!r) return null;
+    name = r.to || ''; phone = r.toPhone || ''; what = t('退还单','return slip');
+  } else return null;
+  const hi = name ? (/大德$/.test(name) ? name : name + '大德') : '';
+  const msg = t((hi ? hi + '吉祥！' : '吉祥！') + '附上您的' + what + '（PDF），请查收保存。感恩！\n— 吉祥宝聚寺',
+                (name ? 'Dear ' + name + ', ' : '') + 'attached is your ' + what + ' (PDF) for your records. Thank you!\n— BW Monastery');
+  const digits = String(phone).replace(/\D/g, '');
+  const wa = digits ? 'https://wa.me/' + (digits.length === 8 ? '65' + digits : digits) + '?text=' + encodeURIComponent(msg) : '';
+  return { name: name, hi: hi, msg: msg, wa: wa };
+}
+function pdfFile(){ return S.pdf ? new File([S.pdf.blob], S.pdf.name, {type:'application/pdf'}) : null; }
+function canSharePdf(){ const f = pdfFile(); return !!(f && navigator.canShare && navigator.canShare({files:[f]})); }
+function savePdf(){
+  if (!S.pdf) return;
+  const u = URL.createObjectURL(S.pdf.blob), a = document.createElement('a'); a.href = u; a.download = S.pdf.name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 60000);
+  toast(t('PDF 已下载','PDF downloaded'));
+}
+function sharePdf(text){
+  const f = pdfFile(); if (!f) return;
+  const data = {files:[f]}; if (text) data.text = text;
+  navigator.share(data).catch(function(){});
+}
+function startPdf(el){
+  if (el) el.disabled = true;
+  modalSaving(t('正在做 PDF…','Making the PDF…'));
+  makePdf().then(function(out){
+    S.pdf = out; if (el) el.disabled = false;
+    markPrintedFromPdf();
+    showPdfReady();
+  }).catch(function(err){
+    if (el) el.disabled = false;
+    modalShow('<p class="h2">'+t('做不了 PDF','Couldn\'t make the PDF')+'</p><p>'+(err && err.message==='PDF_LIB' ? t('需要上网才能做 PDF。请检查网络，再试一次。','Making a PDF needs the internet. Check the connection and try again.') : t('请再试一次。','Please try again.'))+'</p>'+
+      '<button class="btn" data-a="doPdf">'+t('再试一次','Try again')+'</button><button class="btn-out" style="margin-top:10px" data-a="mClose">'+t('关闭','Close')+'</button>');
+  });
+}
+function showPdfReady(){
+  const P = S.pdf, share = canSharePdf(), D = pdfDonor();
+  modalShow('<p class="h2">'+t('PDF 做好了','PDF ready')+'</p><p class="sub" style="margin:0 0 12px">'+esc(P.name)+' · '+P.paper+' · '+t(P.pages+' 页', P.pages+' page'+(P.pages>1?'s':''))+'</p>'+
+    (D && share ? '<button class="btn" style="margin-bottom:6px" data-a="pdfShareDonor">📤 '+t('发给供养者','Send to the donor')+(D.hi ? '（'+esc(D.hi)+'）' : '')+'</button>'+
+      '<p class="sub" style="margin:0 0 10px">'+t('选 WhatsApp，再选供养者；PDF 和问候语会一起发出。','Pick WhatsApp, then the donor; the PDF goes with a short greeting.')+'</p>' : '')+
+    (D && D.wa ? '<a class="btn-out" style="display:block;text-align:center;text-decoration:none;margin-bottom:10px" href="'+esc(D.wa)+'" target="_blank" rel="noopener">💬 '+t('打开供养者的 WhatsApp','Open the donor\'s WhatsApp')+'</a>'+
+      (share ? '' : '<p class="sub" style="margin:-4px 0 10px">'+t('先存 PDF，再在对话里按 📎 附上。','Save the PDF first, then attach it with 📎 in the chat.')+'</p>') : '')+
+    (share ? '<button class="'+(D?'btn2':'btn')+'" style="width:100%;margin-bottom:10px" data-a="pdfShare">📤 '+t('分享 PDF（发到其他对话）','Share the PDF (other chats)')+'</button>' : '')+
+    '<button class="'+(share?'btn2':'btn')+'" style="width:100%;margin-bottom:10px" data-a="pdfSave">⬇ '+t('存到这台设备','Save to this device')+'</button>'+
+    '<button class="btn-out" data-a="mClose">'+t('关闭','Close')+'</button>');
+}
+// Making the PDF counts like pressing 打印 (tags and signed copies are marked the same way)
+function markPrintedFromPdf(){
+  if (S.view === 'printTags') {
+    const ids = tagListFor(S.params).map(function(i){ return i.id; });
+    api('markTagsPrinted', S.token, ids, 'Print').then(function(out){ (out||[]).forEach(function(it){ upsert(S.items, it); }); S.items.sort(byRef); saveCache(); }).catch(function(){});
+  } else if (S.view === 'printForm' && S.params.copy) {
+    api('markCopyPrinted', S.token, S.params.id, S.params.copy).then(function(saved){ upsert(S.donations, saved); saveCache(); }).catch(function(){});
+  }
+}
+// 打印 + 下载 PDF, under the title on every print screen
+function printBar(printBtn){
+  const D = pdfDonor();
+  return '<div class="pad noprint" style="padding-bottom:0"><div class="pbar">'+printBtn+'<button class="btn2" data-a="doPdf">⬇ '+t('下载 PDF','Get PDF')+'</button></div>'+
+    (D ? '<button class="btn2" style="width:100%;margin:8px 0 0" data-a="doPdf" data-v="donor">📤 '+t('发 PDF 给供养者','Send the PDF to the donor')+'</button>' : '')+
+    '<p class="sub" style="margin:8px 0 0">'+t('打印不了？按「下载 PDF」，存起来或发出去，再用别的电脑或办公室打印机打印。','Can\'t print? Tap "Get PDF" to save or send it, then print it from another computer or the office printer.')+'</p></div>';
 }
 function canPrint(d){ return !!d && ((isLead() && !d.contactHidden) || d.mine); }
 function shootHtml(d, has){
@@ -3110,6 +3262,10 @@ document.addEventListener('click', function(e){
     case 'nextPiece': openItemForm(null, id); go('itemForm', {}, {replace:true}); break;
     case 'finish': go('finish', {id:id}, {replace:true}); break;
     case 'printForm': go('printForm', {id:id}); break;
+    case 'doPdf': modalClose(); startPdf(el.closest('.pbar') ? el : null); break;
+    case 'pdfSave': savePdf(); break;
+    case 'pdfShare': sharePdf(); break;
+    case 'pdfShareDonor': { const D = pdfDonor(); sharePdf(D ? D.msg : ''); break; }
     case 'doPrint': try { setPageSize(); window.print(); } catch (err) { toast(t('这台设备不能打印。','This device can\'t print.'), true); } break;
     case 'editItem': openItemForm(id); go('itemForm', {id:id}); break;
     case 'handOver': S.form = { form:'hand', id:id, toName:'', toPhone:'', date:todayIso(), placeId:'', notes:'' }; go('handForm', {id:id}); break;
