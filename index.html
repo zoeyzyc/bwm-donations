@@ -355,7 +355,11 @@
   #viewer .vtop{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top))}
   #viewer .vbtn{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.16);border:0;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
   #viewer .vsc{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pan-x pan-y pinch-zoom}
-  #viewer .vimg{max-width:100%;max-height:100%;object-fit:contain;display:block;cursor:zoom-in}
+  #viewer .vimg{max-width:100%;max-height:100%;object-fit:contain;display:block;cursor:zoom-in;transition:transform .2s}
+  #viewer .vbtn{font-size:24px}
+  #viewer .vsave{margin:0 14px 8px;background:#FFF6DD;color:#2B2620;border-radius:16px;padding:12px;font-size:16px;line-height:1.5}
+  #viewer .vsave .btn,#viewer .vsave .btn2{margin:0}
+  .tilew .rot{position:absolute;left:6px;bottom:6px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(15,26,48,.72);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
   #viewer .vsc.zoom{display:block}
   #viewer .vsc.zoom .vimg{max-width:none;max-height:none;width:250%;cursor:zoom-out}
   #viewer .vnav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.2);border:0;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -1063,22 +1067,67 @@ function shareReportPng(){
 }
 
 /* Full-screen photo viewer: whole photo, tap to zoom (or pinch), swipe or arrows for the next one */
-function openViewer(ids, i, hang){
+function openViewer(ids, i, hang, itemOf){
   ids = hang ? (ids || []) : (ids || []).filter(Boolean); if (!ids.length) return;
   let v = document.getElementById('viewer');
   if (!v) { v = document.createElement('div'); v.id = 'viewer'; v.setAttribute('role','dialog'); v.setAttribute('aria-modal','true'); document.body.appendChild(v); }
-  S.vw = { ids: ids, i: Math.max(0, Math.min(i || 0, ids.length - 1)), hang: !!hang };
+  S.vw = { ids: ids, i: Math.max(0, Math.min(i || 0, ids.length - 1)), hang: !!hang, rot: 0,
+           itemOf: itemOf || (hang ? function(k){ return S.hang && S.hang.ids[k]; } : null) };
   v.hidden = false; document.body.style.overflow = 'hidden';
   renderViewer();
 }
-function viewerGo(i){ if (!S.vw) return; const n = S.vw.ids.length; S.vw.i = (i + n) % n; if (S.vw.hang) hangSetPos(S.vw.i); renderViewer(); }
+// ⟳: turn a photo to look at it; whoever can handle the piece may also keep the new direction for everyone
+function rotSaveBar(W){
+  if (!W.rot) return '';
+  const iid = W.itemOf && W.itemOf(W.i), it = iid && itemById(iid);
+  if (!it || !canHandleItem(it) || (it.photos||[]).indexOf(W.ids[W.i]) < 0) return '';
+  return '<div class="vsave"><b>'+t('转好了','Turned')+'</b> '+t('存起来，大家以后看到的都是正的。','Save it so everyone sees it the right way up.')+
+    '<div class="two" style="margin-top:8px"><button class="btn" data-a="vRotSave">'+t('存这个方向','Save this direction')+'</button><button class="btn2" data-a="vRotNo">'+t('只是看看','Just looking')+'</button></div></div>';
+}
+function rotateData(src, deg){
+  return loadImg(src).then(function(im){
+    if (!im) throw new Error('PHOTO_INVALID');
+    // same size limit as new photos, so the turned copy uploads like any other
+    const q = ((deg % 360) + 360) % 360, side = q === 90 || q === 270, c = document.createElement('canvas');
+    const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
+    c.width = side ? h : w; c.height = side ? w : h;
+    const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(q * Math.PI / 180);
+    g.drawImage(im, -w / 2, -h / 2, w, h);
+    return c.toDataURL('image/jpeg', 0.85);
+  });
+}
+function saveRotation(){
+  const W = S.vw; if (!W || !W.rot) return;
+  const oldId = W.ids[W.i], iid = W.itemOf && W.itemOf(W.i), deg = W.rot;
+  modalSaving(t('保存中…','Saving…'));
+  photoData(oldId).then(function(d){ if (!d) throw new Error('PHOTO_INVALID'); return rotateData(d, deg); }).then(function(nd){
+    return api('uploadPhoto', S.token, nd, 'photo').then(function(newId){
+      S.photoCache[newId] = nd;
+      return api('replaceItemPhoto', S.token, iid, oldId, newId).then(function(saved){ return {saved: saved, newId: newId}; });
+    });
+  }).then(function(r){
+    upsert(S.items, r.saved); S.items.sort(byRef); saveCache(); modalClose();
+    if (S.vw === W) { W.ids[W.i] = r.newId; W.rot = 0; renderViewer(); }
+    toast(t('照片方向已存 ✓','Photo direction saved ✓'));
+  }).catch(function(err){ modalClose(); toast(errMsg(err), true); });
+}
+// In the add / edit form: turn a photo before saving (it is sent again, the old one is dropped on save)
+function rotateTile(i){
+  const f = S.form, e = f && f.photos && f.photos[i]; if (!e) return;
+  (e.data ? Promise.resolve(e.data) : photoData(e.id)).then(function(d){ if (!d) throw new Error('PHOTO_INVALID'); return rotateData(d, 90); }).then(function(nd){
+    if (S.form !== f || f.photos[i] !== e) return;
+    const ne = { data: nd }; f.photos[i] = ne; startUpload(f, ne); renderPhotos(); draftTouch();
+  }).catch(function(err){ toast(errMsg(err), true); });
+}
+function viewerGo(i){ if (!S.vw) return; const n = S.vw.ids.length; S.vw.i = (i + n) % n; S.vw.rot = 0; if (S.vw.hang) hangSetPos(S.vw.i); renderViewer(); }
 function closeViewer(){ const v = document.getElementById('viewer'), wasHang = S.vw && S.vw.hang; if (v) { v.hidden = true; v.innerHTML = ''; } S.vw = null; document.body.style.overflow = ''; if (wasHang && S.view==='hang') render(); }
 function renderViewer(){
   const v = document.getElementById('viewer'), W = S.vw; if (!v || !W) return;
   const many = W.ids.length > 1;
   const hit = W.hang && S.hang && tagItem(S.hang.ids[W.i]);
-  v.innerHTML = '<div class="vtop"><span>'+(hit ? '<span class="vref">'+esc(hit.ref)+'</span><span class="vcap">'+esc(hit.name)+' · '+(W.i+1)+' / '+W.ids.length+'</span>' : many ? (W.i+1)+' / '+W.ids.length : '')+'</span><button class="vbtn" data-a="vClose" aria-label="'+t('关闭','Close')+'">'+icon('x',24)+'</button></div>'+
-    '<div class="vsc">'+photoTag(W.ids[W.i], 1600, 'vimg').replace('<img ', '<img data-a="vZoom" ').replace(' loading="lazy"', '')+'</div>'+
+  v.innerHTML = '<div class="vtop"><span>'+(hit ? '<span class="vref">'+esc(hit.ref)+'</span><span class="vcap">'+esc(hit.name)+' · '+(W.i+1)+' / '+W.ids.length+'</span>' : many ? (W.i+1)+' / '+W.ids.length : '')+'</span><span style="display:flex;gap:8px">'+(W.ids[W.i] ? '<button class="vbtn" data-a="vRot" aria-label="'+t('转 90°','Rotate 90°')+'">⟳</button>' : '')+'<button class="vbtn" data-a="vClose" aria-label="'+t('关闭','Close')+'">'+icon('x',24)+'</button></span></div>'+
+    '<div class="vsc">'+photoTag(W.ids[W.i], 1600, 'vimg').replace('<img ', '<img data-a="vZoom" style="transform:rotate('+(W.rot||0)+'deg)'+(W.rot===90||W.rot===270 ? ';max-height:94vw;max-width:calc(100vh - 260px)' : '')+'" ').replace(' loading="lazy"', '')+'</div>'+
+    rotSaveBar(W)+
     (many ? '<button class="vnav l" data-a="vNav" data-d="-1" aria-label="'+t('上一张','Previous')+'">'+icon('back',24)+'</button><button class="vnav r" data-a="vNav" data-d="1" aria-label="'+t('下一张','Next')+'">'+icon('chev',24)+'</button>' : '')+
     (hit ? '<div class="vfoot hangfoot">'+hangBtns(hit)+'</div>' :
     '<div class="vfoot">'+t('点照片放大 · 双指缩放'+(many?' · 左右滑动换张':'')+' · 点 ✕ 关闭','Tap to zoom · pinch'+(many?' · swipe for the next':'')+' · ✕ to close')+'</div>');
@@ -2790,7 +2839,8 @@ function renderPhotos(){
           : e.st==='err' ? '<span class="st err">'+t('未上传','Not sent')+'</span>'
           : (i===0 && !isForm ? '<span class="cv">'+t('封面','Cover')+'</span>' : ''))+
         (e.st==='ok' ? '<span class="okb" aria-label="'+t('已上传','Uploaded')+'">'+icon('check',18)+'</span>' : '')+
-        '<button type="button" class="rm" data-a="rmPhoto" data-i="'+i+'" aria-label="'+t('删除照片','Remove photo')+'">×</button></div>';
+        '<button type="button" class="rm" data-a="rmPhoto" data-i="'+i+'" aria-label="'+t('删除照片','Remove photo')+'">×</button>'+
+        (isForm || e.pdf ? '' : '<button type="button" class="rot" data-a="rotTile" data-i="'+i+'" aria-label="'+t('转 90°','Rotate 90°')+'">⟳</button>')+'</div>';
     }).join('') + (S.picking ? '<div class="tilew" style="display:flex;align-items:center;justify-content:center"><div class="spin"></div></div>' : '') + '</div>';
   }
   h += '<div class="two" style="margin-bottom:8px">'+
@@ -3887,9 +3937,13 @@ document.addEventListener('click', function(e){
     case 'rmDoc': { const k = el.getAttribute('data-k'); S.form.docs[k].splice(Number(el.getAttribute('data-i')), 1); renderDocs(k); break; }
     case 'viewDoc': if (el.getAttribute('data-pdf')) { openPdf(el.getAttribute('data-id'), el.getAttribute('data-n')); break; }
       openViewer([el.getAttribute('data-id')], 0); break;
-    case 'viewGal': if (e.target.closest('.gnav')) break; openViewer(S.galPhotos || [], S.gIdx || 0); break;
+    case 'viewGal': if (e.target.closest('.gnav')) break; openViewer(S.galPhotos || [], S.gIdx || 0, false, S.view==='item' ? function(){ return S.params.id; } : null); break;
     case 'viewTile': { const ids = JSON.parse(el.getAttribute('data-ids') || '[]'); openViewer(ids, Number(el.getAttribute('data-i')) || 0); break; }
     case 'vClose': closeViewer(); break;
+    case 'vRot': if (S.vw) { S.vw.rot = ((S.vw.rot || 0) + 90) % 360; renderViewer(); } break;
+    case 'vRotNo': if (S.vw) { S.vw.rot = 0; renderViewer(); } break;
+    case 'vRotSave': saveRotation(); break;
+    case 'rotTile': rotateTile(Number(el.getAttribute('data-i'))); break;
     case 'vNav': viewerGo(S.vw.i + Number(el.getAttribute('data-d'))); break;
     case 'vZoom': { const sc = el.closest('.vsc'); if (!sc) break; const on = !sc.classList.contains('zoom'); sc.classList.toggle('zoom', on);
       if (on) { sc.scrollLeft = (sc.scrollWidth - sc.clientWidth) / 2; sc.scrollTop = (sc.scrollHeight - sc.clientHeight) / 2; } break; }
