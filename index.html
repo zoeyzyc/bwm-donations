@@ -569,6 +569,7 @@ const S = { phone:null, user:null, items:[], places:[], donations:[], codes:[], 
 const MAXP = 5;   // photos per piece / place / return slip
 const MAXF = 20;  // photos of the signed paper form(s): one per page
 const SAVED_MS = window.__SAVED_MS || 900;
+const SIGN_WAIT_MS = 2500;   // how long the last tap waits for a signature still being sent ahead
 const NO_PLACE = '';
 const NEW_CODE = '__new__';
 const RET_FILTER = '__ret';
@@ -941,6 +942,20 @@ function copyReportText(){
   });
 }
 function loadImg(src){ return new Promise(function(res){ const im = new Image(); im.onload = function(){ res(im); }; im.onerror = function(){ res(null); }; im.src = src; }); }
+// Item photos straight from Google's image server, ready to draw (no trip through the script, ~0.5 s instead of ~2 s).
+// Only works for link-shared photos; anything else (or no connection to it) gives null and the usual way is used.
+function cdnImg(id, w){
+  return new Promise(function(res){
+    if (!id || window.__NO_CDN) return res(null);
+    const im = new Image(); let done = false;
+    const end = function(v){ if (!done) { done = true; clearTimeout(tm); res(v); } };
+    const tm = setTimeout(function(){ end(null); }, 6000);
+    im.crossOrigin = 'anonymous';
+    im.onload = function(){ end(im.naturalWidth ? im : null); };
+    im.onerror = function(){ end(null); };
+    im.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id) + '=w' + w;
+  });
+}
 function photoData(id){
   if (!id) return Promise.resolve('');
   if (S.photoCache[id]) return Promise.resolve(S.photoCache[id]);
@@ -955,8 +970,10 @@ function makeReportPng(btn){
   const ids = R.items.map(function(i){ return i.photos[0]; });
   let k = 0; const out = new Array(ids.length);
   function worker(){ if (k >= ids.length) return Promise.resolve(); const n = k++;
-    return photoData(ids[n]).then(function(d){ return d ? loadImg(d) : null; }).then(function(im){ out[n] = im; return worker(); }); }
-  Promise.all([worker(), worker(), worker(), worker()]).then(function(){
+    return (S.photoCache[ids[n]] ? Promise.resolve(null) : cdnImg(ids[n], 640)).then(function(im){
+      return im || photoData(ids[n]).then(function(d){ return d ? loadImg(d) : null; });
+    }).then(function(im){ out[n] = im; return worker(); }); }
+  Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]).then(function(){
     const W = 1080, P = 48, COLS = 3, GAP = 18, CW = (W - P*2 - GAP*(COLS-1)) / COLS, PH = CW * 0.75, CH = PH + 92;
     const SERIF = '"Noto Serif SC","Songti SC","STSong",serif', SANS = '"Noto Sans SC","PingFang SC","Microsoft YaHei",Roboto,sans-serif', MONO = 'ui-monospace,Menlo,Consolas,monospace';
     const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -2657,7 +2674,7 @@ function startPdf(el){
 }
 function showPdfReady(){
   const P = S.pdf, share = canSharePdf(), D = pdfDonor();
-  if (D && S.view === 'printForm') return showSendSteps();
+  if (D && S.view === 'printForm' && (donById(S.params.id)||{}).signed) return showSendSteps();   // an unsigned form isn't the donor's copy yet
   modalShow('<p class="h2">'+t('PDF 做好了','PDF ready')+'</p><p class="sub" style="margin:0 0 12px">'+esc(P.name)+' · '+P.paper+' · '+t(P.pages+' 页', P.pages+' page'+(P.pages>1?'s':''))+'</p>'+
     (D && share ? '<button class="btn" style="margin-bottom:6px" data-a="pdfShareDonor">📤 '+t('发给供养者','Send to the donor')+(D.hi ? '（'+esc(D.hi)+'）' : '')+'</button>'+
       '<p class="sub" style="margin:0 0 10px">'+t('选 WhatsApp，再选供养者；PDF 和问候语会一起发出。','Pick WhatsApp, then the donor; the PDF goes with a short greeting.')+'</p>' : '')+
@@ -2680,7 +2697,8 @@ function showSendSteps(){
     h += step(1, st.saved, t('先存 PDF','Save the PDF first'),
       '<span class="sb">'+esc(P.name)+'</span>'+(st.saved ? '' : '<button class="btn" data-a="pdfSaveStep">⬇ '+t('存到这台设备','Save to this device')+'</button>'));
     h += step(2, st.opened, t('打开 WhatsApp，发问候语','Open WhatsApp and send the greeting'),
-      '<span class="sb">'+t('问候语已经写好。发出后，在同一个对话按 📎 →「文件」，选刚存的 PDF。','The greeting is written for you. After sending it, tap 📎 → Document in the same chat and pick the PDF you saved.')+'</span>'+
+      '<span class="sb">'+(D.wa ? t('问候语已经写好。发出后，在同一个对话按 📎 →「文件」，选刚存的 PDF。','The greeting is written for you. After sending it, tap 📎 → Document in the same chat and pick the PDF you saved.')
+                              : t('这份记录没有供养者电话。请在 WhatsApp 找到对方，按 📎 →「文件」，选刚存的 PDF。','No donor phone on this record. Find them in WhatsApp, tap 📎 → Document and pick the PDF you saved.'))+'</span>'+
       (D.wa ? '<a class="btn'+(st.saved?'':' btn-soft')+'" style="display:block;text-align:center;text-decoration:none" href="'+esc(D.wa)+'" target="_blank" rel="noopener" data-a="sendOpened">💬 '+t('打开 '+(D.name||'供养者')+' 的 WhatsApp','Open '+(D.name||'the donor')+'\'s WhatsApp')+'</a>' : ''));
   }
   h += step(share ? 2 : 3, false, t('两样都发了？','Both sent?'),
@@ -3503,19 +3521,32 @@ function signNext(){
   const data = sigData();
   if (!data) return formProblem(t('请先在框里签名。','Please sign in the box first.'));
   g.sigs[g.step] = data;
+  // Sent ahead while the next person signs, so the last tap only has to save the record
+  if (g.step < 2) { g.up = g.up || []; g.up[g.step] = api('uploadPhoto', S.token, data, 'form').then(function(id){ return id || ''; }, function(){ return ''; }); }
   if (g.step < 2) { g.step++; g.hand = true; render(); window.scrollTo(0,0); return; }
   saveSignatures();
 }
-function saveSignatures(){
+function saveSignatures(plain){
   const g = S.sg; if (!g) return;
+  plain = plain === true;
   modalSaving(t('保存签名…','Saving signatures…'));
-  api('signDonation', S.token, g.did, { donor: g.sigs[0], witness: g.sigs[1], receiver: g.sigs[2], witnessName: g.witness, witnessPhone: g.witnessPhone, reqId: g.reqId }).then(function(saved){
+  // Signatures that already reached the server go by their id; any that didn't (or are still on the way after
+  // a few seconds) go along as pictures, as before.
+  const soon = function(p){ return Promise.race([p || Promise.resolve(''), new Promise(function(r){ setTimeout(function(){ r(''); }, SIGN_WAIT_MS); })]); };
+  Promise.all([0,1,2].map(function(k){ return plain ? '' : soon((g.up||[])[k]); })).then(function(ids){
+    const p = { witnessName: g.witness, witnessPhone: g.witnessPhone, reqId: g.reqId };
+    ['donor','witness','receiver'].forEach(function(nm, k){ if (ids[k]) p[nm+'Id'] = ids[k]; else p[nm] = g.sigs[k]; });
+    return api('signDonation', S.token, g.did, p);
+  }).then(function(saved){
     upsert(S.donations, saved); S.donations.sort(byDonDate); saveCache();
     S.sigCache[g.did] = g.sigs.slice();
     S.sg = null;
     modalShow('<div class="micon ok">'+icon('check',32)+'</div><p class="t">'+t('签名已保存','Signatures saved')+'</p>');
     setTimeout(function(){ modalClose(); go('finish', {id: saved.id}, {replace:true}); }, SAVED_MS);
-  }).catch(function(err){ modalFailed(err, saveSignatures, true); });
+  }).catch(function(err){
+    if (!plain && errCode(err)==='SIGNATURE_RESEND') return saveSignatures(true);
+    modalFailed(err, saveSignatures, true);
+  });
 }
 function loadSigs(d){
   if (S.sigLoading[d.id] || !d.signIds) return;
