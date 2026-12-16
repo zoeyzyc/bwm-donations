@@ -86,7 +86,8 @@
   #hangCard .hgal .hero{width:100%;max-height:54vh;object-fit:contain;background:#efe7d6}
   .href{font-size:28px;font-weight:700;color:var(--ink);letter-spacing:.5px;margin-top:14px;word-break:break-all}
   .hname{font-size:18px;margin-top:2px}
-  .hangok{display:flex;justify-content:space-between;align-items:center;background:var(--green-bg);color:var(--green);border-radius:12px;padding:10px 14px;font-size:16px;margin-bottom:10px}
+  .hwait{font-size:16px;color:var(--warn);margin:10px 0 0;line-height:1.5}
+  .hangok{display:flex;justify-content:space-between;align-items:center;gap:10px;line-height:1.5;background:var(--green-bg);color:var(--green);border-radius:12px;padding:10px 14px;font-size:16px;margin-bottom:10px}
   .hcount{display:flex;justify-content:space-between;font-size:16px;color:var(--muted);margin:12px 0 6px}
   .hbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.hbar i{display:block;height:100%;background:var(--green)}
   #viewer .vref{display:block;font-family:ui-monospace,Menlo,monospace;font-size:24px;font-weight:700;color:#FFE39A;letter-spacing:.5px}
@@ -94,6 +95,7 @@
   #viewer .hangfoot .btn{width:100%;margin:0}
   #viewer .hangfoot .hangok{background:rgba(255,255,255,.12);color:#fff}
   #viewer .hangfoot .hangok .link{color:#FFE39A}
+  .hangok .link{flex:none;white-space:nowrap}
   .tprow{background:var(--card);border:1.5px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
   .tprow.on{border-color:var(--green);background:#EEF5F1}
   .tphead{display:flex;align-items:flex-start;gap:4px}
@@ -104,7 +106,8 @@
   .tpmain b{font-size:17px}
   .tpsub{display:block;color:var(--muted);font-size:16px}
   .tpchip{display:inline-block;border-radius:999px;padding:0 9px;font-size:16px}
-  .tpchip.c1{background:#E3EFE9;color:#1F4A3F}.tpchip.c2{background:#F3EADA;color:#6B5524}.tpchip.c3{background:#F8E3DF;color:#9C2F24}
+  .tpchip.c1{background:#E3EFE9;color:#1F4A3F}.tpchip.c2{background:#F3EADA;color:#6B5524}.tpchip.c3{background:#F8E3DF;color:#9C2F24}.tpchip.c0{background:#EDE5D4;color:#4A4236}
+  .tpchip+.tpchip{margin-left:4px}
   .tpexp{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 14px 10px 52px;font:inherit;font-size:16px;font-weight:700;color:var(--green);cursor:pointer}
   .tppc{display:flex;gap:10px;align-items:flex-start;padding:10px 14px 10px 52px;border-top:1px solid var(--line);font-size:16px;line-height:1.5;cursor:pointer}
   .tppc input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--green)}
@@ -1170,18 +1173,34 @@ document.addEventListener('touchend', function(e){
 }, {passive:true});
 
 /* ───────── 挂牌: one piece per screen, to hang each printed tag on the right piece ─────────
-   Same order as the printed tags. What's hung is kept on this phone only (a checklist), with where you were. */
+   Same order as the printed tags. 挂好了 is shared with the whole team (who and when are kept on the piece).
+   A tap is noted on this phone at once and sent in the background (hangFlush), so tagging never waits;
+   with no signal the taps wait in this phone's queue and go out later. Where you were stays on this phone. */
 function hangStore(){ try { return JSON.parse(LS.get('inv_hang_'+myPhone()) || '{}') || {}; } catch (e) { return {}; } }
 function hangSave(st){ LS.set('inv_hang_'+myPhone(), JSON.stringify(st)); }
 function hangKey(ids){ let h = 0; const s = ids.join(','); for (let k = 0; k < s.length; k++) h = (h*31 + s.charCodeAt(k))|0; return 'k'+h; }
-function hangDone(){ return hangStore().done || {}; }
+function hangStamp(ms){ const d = new Date(ms), p = function(n){ return (n<10?'0':'')+n; }; return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+// Is this piece tagged? → null, or {at, by, wait (not sent yet), local (an old mark kept on this phone only)}
+function hangInfo(id, st){
+  st = st || hangStore();
+  const q = (st.q || []).filter(function(c){ return c.id === id; }).pop();
+  if (q) return q.on ? { at: hangStamp(q.at), by: (S.user && S.user.name) || '', wait: true } : null;
+  const it = tagItem(id);
+  if (it && it.hung) return { at: it.hung, by: it.hungBy || '' };
+  return st.done && st.done[id] ? { at: '', by: '', local: true } : null;
+}
+function hangIs(id, st){ return !!hangInfo(id, st); }
+function hangLeft(ids){ const st = hangStore(); return ids.filter(function(id){ return !hangIs(id, st); }); }
 function openHang(ids){
   ids = (ids || []).filter(function(id){ return tagItem(id); });
   if (!ids.length) return;
   const st = hangStore(), key = hangKey(ids);
   let i = (st.pos && st.pos[key]) || 0; if (i >= ids.length) i = 0;
+  // Start where you were if that piece still needs its tag; otherwise at the first one that does
+  if (hangIs(ids[i], st)) { for (let k = 0; k < ids.length; k++) if (!hangIs(ids[k], st)) { i = k; break; } }
   S.hang = { ids: ids, key: key, i: i, pi: 0 };
   go('hang', {});
+  hangFlush(true);
 }
 function hangSetPos(i){
   const H = S.hang; if (!H) return;
@@ -1191,21 +1210,68 @@ function hangSetPos(i){
   hangSave(st);
 }
 function hangMark(id, on){
-  const st = hangStore(); st.done = st.done || {};
-  if (on) st.done[id] = Date.now(); else delete st.done[id];
-  const cut = Date.now() - 90*864e5;
-  Object.keys(st.done).forEach(function(k){ if (st.done[k] < cut) delete st.done[k]; });
+  const st = hangStore(), it = tagItem(id); st.q = st.q || [];
+  const serverHas = !!(it && it.hung), hadWaiting = st.q.some(function(c){ return c.id === id && c.on; });
+  st.q = st.q.filter(function(c){ return c.id !== id; });
+  if (on) {
+    // Already marked for the team → nothing to send (unless an undo is on its way right now)
+    if (!serverHas || S.hangBusy) st.q.push({ id: id, on: true, at: Date.now() });
+  } else {
+    if (st.done) delete st.done[id];
+    // The server has it, or a tap is on its way → ask it to clear. A tap that never left this phone is simply forgotten.
+    if (serverHas || (hadWaiting && S.hangBusy)) st.q.push({ id: id, on: false, at: Date.now() });
+  }
   hangSave(st);
+  hangFlush();
 }
+// Sends this phone's waiting taps and brings back what the team has tagged. poll = ask even with nothing to send.
+function hangFlush(poll){
+  if (S.hangBusy || !S.token) return;
+  const st = hangStore(), sending = (st.q || []).slice(0, 200);
+  const ids = S.hang ? S.hang.ids.slice() : [];
+  sending.forEach(function(c){ if (ids.indexOf(c.id) < 0) ids.push(c.id); });
+  if (!sending.length && !(poll && ids.length)) return;
+  S.hangBusy = true;
+  const before = JSON.stringify(ids.map(function(id){ return hangInfo(id, st); }));
+  api('hangSync', S.token, sending, ids).then(function(out){
+    S.hangBusy = false; S.hangErr = 0;
+    const hung = (out && out.hung) || {};
+    ids.forEach(function(id){
+      const v = hung[id] || ['', ''];
+      [itemById(id), S.tagPool && S.tagPool.items[id]].forEach(function(x){ if (x) { x.hung = v[0]; x.hungBy = v[1]; } });
+    });
+    const now = hangStore();
+    now.q = (now.q || []).filter(function(c){ return !sending.some(function(x){ return x.id === c.id && x.at === c.at && x.on === c.on; }); });
+    hangSave(now); saveCache();
+    if (JSON.stringify(ids.map(function(id){ return hangInfo(id, now); })) !== before) hangRefresh();
+    if (now.q.length) hangFlush();
+  }).catch(function(err){
+    S.hangBusy = false; S.hangErr = (S.hangErr || 0) + 1;
+    if (S.hangErr === 1) hangRefresh();
+    if (errCode(err) === 'NOT_REGISTERED' || errCode(err) === 'NOT_ACTIVE') return;   // signed out: the taps stay queued
+    setTimeout(function(){ hangFlush(); }, Math.min(60000, 4000 * S.hangErr));
+  });
+}
+// Redraw after news from the team, without disturbing typing or a zoomed photo
+function hangRefresh(){
+  if (S.view === 'tagPick') { refreshTagPick(); return; }
+  if (S.view !== 'hang' || !S.hang) return;
+  if (document.activeElement && document.activeElement.id === 'hangJumpIn') return;
+  if (S.vw && S.vw.hang) { const f = document.querySelector('#viewer .hangfoot'), hit = tagItem(S.hang.ids[S.vw.i]); if (f && hit) f.innerHTML = hangBtns(hit); return; }
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
+setInterval(function(){ if (S.view === 'hang' && !document.hidden) hangFlush(true); else if ((hangStore().q || []).length) hangFlush(); }, 25000);
+window.addEventListener('online', function(){ hangFlush(); });
 function hangBtns(it){
-  return hangDone()[it.id]
-    ? '<div class="hangok">✓ '+t('这件已挂好','Already tagged')+' <button type="button" class="link" data-a="hangUndo">'+t('撤销','Undo')+'</button></div><button type="button" class="btn" data-a="hangNext">'+t('下一件 ›','Next ›')+'</button>'
+  const g = hangInfo(it.id);
+  return g
+    ? '<div class="hangok"><span>✓ '+t('已挂好','Tagged')+(g.local ? t('（只记在这部手机）',' (on this phone only)') : (g.by ? ' · '+esc(g.by) : '')+(g.at ? ' · '+esc(g.at) : ''))+'</span> <button type="button" class="link" data-a="hangUndo">'+t('撤销','Undo')+'</button></div><button type="button" class="btn" data-a="hangNext">'+t('下一件 ›','Next ›')+'</button>'
     : '<button type="button" class="btn" data-a="hangMark">✓ '+t('挂好了，下一件','Tagged · next')+'</button>';
 }
 function hangDonName(d){ return !d ? '' : donById(d.id) ? donName(d) : tagPickName(d); }
 // After marking: on to the next piece (or say they're all done)
 function hangAfterMark(){
-  const H = S.hang, done = hangDone(), left = H.ids.filter(function(id){ return !done[id]; }).length;
+  const H = S.hang, left = hangLeft(H.ids).length;
   if (!left) toast(t('这 '+H.ids.length+' 件都挂好了 🙏','All '+H.ids.length+' are tagged 🙏'));
   const nx = H.i < H.ids.length - 1 ? H.i + 1 : H.i;
   if (S.vw && S.vw.hang) viewerGo(nx); else { hangSetPos(nx); render(); window.scrollTo(0,0); }
@@ -1373,29 +1439,45 @@ function tagPickMatch(d, q){
   q = q.trim().toLowerCase();
   return (d.donor||'').toLowerCase().indexOf(q) >= 0 || (d.items||[]).some(function(i){ return (i.ref||'').toLowerCase().indexOf(q) >= 0 || (i.name||'').toLowerCase().indexOf(q) >= 0; });
 }
+// 挂牌 progress for a record (or one piece): only pieces whose tag has been made can be hung
+function hungState(items, st){
+  const made = items.filter(function(i){ return i.tagPrinted; }); if (!made.length) return '';
+  st = st || hangStore();
+  const h = made.filter(function(i){ return hangIs(i.id, st); }).length;
+  return h === made.length ? '<span class="tpchip c1">🏷 '+t(made.length>1?'全部挂好':'挂好了', made.length>1?'All tagged':'Tagged')+'</span>'
+       : h ? '<span class="tpchip c2">🏷 '+t('挂好 '+h+' / '+made.length, h+' / '+made.length+' tagged')+'</span>'
+       : '<span class="tpchip c0">🏷 '+t('还没挂','Not tagged yet')+'</span>';
+}
+// Every piece with a tag made but not hung yet, in the list's order
+function tagPickHangLeft(){
+  const st = hangStore(), out = [];
+  (S.tagPool ? S.tagPool.list : []).forEach(function(d){ d.items.forEach(function(i){ if (i.tagPrinted && !hangIs(i.id, st)) out.push(i.id); }); });
+  return out;
+}
 function tagPickSel(){
   const F = S.form, ids = []; let dons = 0;
   (S.tagPool ? S.tagPool.list : []).forEach(function(d){ let any = false; d.items.forEach(function(i){ if (F.sel[i.id]) { ids.push(i.id); any = true; } }); if (any) dons++; });
   return { ids: ids, dons: dons };
 }
-function tagPickRow(d){
+function tagPickRow(d, HS){
   const F = S.form, n = d.items.length, k = d.items.filter(function(i){ return F.sel[i.id]; }).length, open = !!F.open[d.id];
   let h = '<div class="tprow'+(k===n?' on':k?' on part':'')+'"><div class="tphead">'+
     '<button type="button" class="tpbox" data-a="tpDon" data-id="'+esc(d.id)+'" aria-label="'+t('选这份','Select this record')+'">'+(k===n?'✓':k?'–':'')+'</button>'+
     '<button type="button" class="tpmain" data-a="tpDon" data-id="'+esc(d.id)+'"><b>'+esc(tagPickName(d))+'</b> · '+esc(d.date)+'<br>'+
-      t(n+' 件',n+' item'+(n>1?'s':''))+' '+tagState(d.items)+(d.receivedBy?'<span class="tpsub">'+t('接收 ','Received by ')+esc(d.receivedBy)+'</span>':'')+'</button></div>';
+      t(n+' 件',n+' item'+(n>1?'s':''))+' '+tagState(d.items)+hungState(d.items, HS)+(d.receivedBy?'<span class="tpsub">'+t('接收 ','Received by ')+esc(d.receivedBy)+'</span>':'')+'</button></div>';
   if (n > 1) h += '<button type="button" class="tpexp" data-a="tpOpen" data-id="'+esc(d.id)+'">'+
     (open ? t('收起 ▴','Close ▴') : (k && k<n ? t('选了 '+k+' / '+n+' 件 · 改 ▾','Picked '+k+' of '+n+' · change ▾') : t('只选几件 ▾','Pick some pieces ▾')))+'</button>';
   if (open) h += d.items.map(function(i){
-    return '<label class="tppc"><input type="checkbox" data-tsel="'+esc(i.id)+'"'+(F.sel[i.id]?' checked':'')+'><span><b class="mono">'+esc(i.ref)+'</b> '+esc(i.name)+' '+tagState([i])+'</span></label>';
+    return '<label class="tppc"><input type="checkbox" data-tsel="'+esc(i.id)+'"'+(F.sel[i.id]?' checked':'')+'><span><b class="mono">'+esc(i.ref)+'</b> '+esc(i.name)+' '+tagState([i])+hungState([i], HS)+'</span></label>';
   }).join('');
   return h + '</div>';
 }
 function tagPickListHtml(){
   const F = S.form, all = S.tagPool.list.filter(function(d){ return tagPickMatch(d, F.q); });
   if (!all.length) return '<div class="empty">'+(F.q ? t('找不到。','Nothing found.') : t('还没有供品。','No items yet.'))+'</div>';
-  const shown = all.slice(0, F.q ? 200 : F.limit);
-  return shown.map(tagPickRow).join('') + (all.length > shown.length ? '<button type="button" class="btn2" style="width:100%" data-a="tpMore">'+t('再显示 '+Math.min(40, all.length-shown.length)+' 份','Show '+Math.min(40, all.length-shown.length)+' more')+'</button>' : '');
+  const shown = all.slice(0, F.q ? 200 : F.limit), HS = hangStore(), left = F.q ? 0 : tagPickHangLeft().length;
+  return (left ? '<button type="button" class="btn2" style="width:100%;margin-bottom:12px" data-a="openHang" data-v="left">🏷 '+t('继续挂牌（'+left+' 件还没挂）','Carry on tagging ('+left+' not tagged yet)')+'</button>' : '')+
+    shown.map(function(d){ return tagPickRow(d, HS); }).join('') + (all.length > shown.length ? '<button type="button" class="btn2" style="width:100%" data-a="tpMore">'+t('再显示 '+Math.min(40, all.length-shown.length)+' 份','Show '+Math.min(40, all.length-shown.length)+' more')+'</button>' : '');
 }
 function tagPickBarHtml(){
   const s = tagPickSel(), pages = Math.ceil(s.ids.length / tagsPerPage());
@@ -1911,7 +1993,9 @@ const VIEWS = {
         '<div class="okc">'+icon('check',34)+'</div>'+
         '<p style="text-align:center;font-size:20px;margin:0 0 4px"><b>'+t('三方都签好了','All three have signed')+'</b></p>'+
         '<p class="sub" style="text-align:center;margin:0 0 16px">'+t('供养者、见证人、接收人 · ','Donor, witness, receiver · ')+esc(d.signedAt)+'</p>'+
-        (d.pdfSent ? '<p class="ok" style="margin:0 0 12px">📄 '+t('PDF 已发给供养者 · ','PDF sent to the donor · ')+esc(d.pdfSent)+'</p>' : d.pdfDue && isLead() ? '<button class="btn" style="width:100%;margin:0 0 12px" data-a="sendDue" data-id="'+esc(d.id)+'">📄 '+t('发 PDF 给供养者','Send the PDF to the donor')+'</button>' : '')+
+        (d.pdfSent ? '<p class="ok" style="margin:0 0 12px">📄 '+t('PDF 已发给供养者 · ','PDF sent to the donor · ')+esc(d.pdfSent)+'</p>' : d.pdfDue && isLead() ? '<button class="btn" style="width:100%;margin:0 0 12px" data-a="sendDue" data-id="'+esc(d.id)+'">📄 '+t('发 PDF 给供养者','Send the PDF to the donor')+'</button>'
+          : d.pdfCan && isLead() ? (d.paper ? '<p class="ok" style="margin:0 0 8px">🖨 '+t('已印纸本给供养者 · ','Paper copy printed for the donor · ')+esc(d.paper)+'</p>' : '')+
+              '<button class="btn-out" style="width:100%;margin:0 0 12px" data-a="sendDue" data-id="'+esc(d.id)+'">📄 '+t('也发 PDF 给供养者','Send the PDF to the donor too')+'</button>' : '')+
         (canPrint(d) ? '<div class="sec">'+t('要印出来吗？（选填）','Print copies? (optional)')+'</div>'+
           copy('Donor', t('供养者存执','Donor\'s copy'), t('给供养者带回家','For the donor to take home'))+
           copy('Office', t('寺院存档','Office copy'), t('原始单据、证书夹在后面存档','Clip the original receipts and certificates behind it')) : '')+
@@ -2083,7 +2167,7 @@ const VIEWS = {
         (!d.contactHidden && d.isStudent) ? [t('学生','Student'), t('是','Yes')+(d.studentId ? ' · '+esc(d.studentId) : ' · <span style="color:var(--warn)">'+t('学员编号之后补','Student ID to add later')+'</span>')] : null,
         [t('接收人','Received by'), esc(d.receivedBy)+(d.receivedByPhone?' · '+esc(prettyPhone(d.receivedByPhone)):'')],
         d.witness ? [t('见证人','Witness'), esc(d.witness)] : null,
-        d.signed ? [t('签名','Signed'), '✓ '+t('手机签名 · ','On the phone · ')+esc(d.signedAt)+(d.copies ? '<br><span class="sub">'+esc(d.copies)+'</span>' : '')]
+        d.signed ? [t('签名','Signed'), '✓ '+t('手机签名 · ','On the phone · ')+esc(d.signedAt)+(d.copies ? '<br><span class="sub">'+esc(d.copies)+'</span>' : '')+(d.paper ? '<br><span class="sub">🖨 '+t('已印纸本给供养者 · ','Paper copy for the donor · ')+esc(d.paper)+'</span>' : '')]
           : [t('表格','Form'), esc(wayLabel(d.formMode) || '—')+' · '+(d.formCount ? t(d.formCount+' 张照片', d.formCount+' photo'+(d.formCount>1?'s':'')) : '<span style="color:var(--danger)">'+t('未签名／缺照片','Not signed / no photo')+'</span>')],
         [t('登记','Recorded by'), esc(d.createdBy)+(d.createdAt?' · '+esc(d.createdAt):'')],
         [t('总估价','Total value'), d.hidden ? hiddenTag() : esc(money(total))]
@@ -2118,7 +2202,7 @@ const VIEWS = {
     const H = S.hang; if (!H || !H.ids.length) return VIEWS.home();
     const n = H.ids.length, it = tagItem(H.ids[H.i]);
     if (!it) return topBar(t('挂牌','Tagging'))+'<div class="empty">'+t('找不到这件供品。','Item not found.')+'</div>';
-    const d = tagDon(it.donationId), done = hangDone(), nDone = H.ids.filter(function(id){ return done[id]; }).length;
+    const d = tagDon(it.donationId), st = hangStore(), nDone = H.ids.filter(function(id){ return hangIs(id, st); }).length, nWait = (st.q || []).length;
     const photos = it.photos || [], pi = Math.min(H.pi || 0, Math.max(0, photos.length - 1)), pl = it.placeId && placeById(it.placeId);
     let h = topBar((H.i+1)+' / '+n, {k: t('挂牌','Tagging')+(d ? ' · '+hangDonName(d) : '')});
     h += '<div class="pad" id="hangCard">'+
@@ -2130,10 +2214,11 @@ const VIEWS = {
       hangBtns(it)+
       '<div class="hcount"><span>'+t('挂好 '+nDone+' 件 · 还有 '+(n-nDone)+' 件', nDone+' tagged · '+(n-nDone)+' to go')+'</span></div>'+
       '<div class="hbar"><i style="width:'+Math.round(nDone*100/n)+'%"></i></div>'+
-      (nDone && nDone < n && done[it.id] ? '<button type="button" class="btn2" style="width:100%;margin-top:12px" data-a="hangSkip">'+t('跳到下一件还没挂的','Go to the next one not tagged')+'</button>' : '')+
+      (nDone && nDone < n && hangIs(it.id, st) ? '<button type="button" class="btn2" style="width:100%;margin-top:12px" data-a="hangSkip">'+t('跳到下一件还没挂的','Go to the next one not tagged')+'</button>' : '')+
       (n > 3 ? '<div class="field" style="margin-top:16px">'+lbl(t('打编号最后几位，直接跳过去','Type the last digits of a ref. no. to jump'),'')+
         '<div style="display:flex;gap:8px"><input class="in" id="hangJumpIn" inputmode="numeric" autocomplete="off" placeholder="'+t('例如 003','e.g. 003')+'" style="flex:1"><button type="button" class="btn2" style="flex:none;padding:0 18px" data-a="hangJump">'+t('跳','Go')+'</button></div></div>' : '')+
-      '<p class="sub" style="margin-top:12px">'+t('左右滑看上一件、下一件。顺序和印出来的牌一样。「挂好了」只记在这部手机。','Swipe left or right for the next piece, in the same order as the printed tags. "Tagged" is kept on this phone only.')+'</p>'+
+      (nWait && S.hangErr ? '<p class="hwait">☁ '+t(nWait+' 个记号还在等网络，会自动送出。', nWait+' mark'+(nWait>1?'s':'')+' waiting for a connection; they will be sent automatically.')+'</p>' : '')+
+      '<p class="sub" style="margin-top:12px">'+t('左右滑看上一件、下一件。顺序和印出来的牌一样。「挂好了」大家都看得到，记号会自动送出，不用等。','Swipe left or right for the next piece, in the same order as the printed tags. "Tagged" is shared with the team and sent automatically; no need to wait.')+'</p>'+
       '</div>';
     return h;
   },
@@ -2705,7 +2790,7 @@ function showSendSteps(){
     '<button class="btn2" style="width:100%" data-a="pdfSentMark">✓ '+t('问候和 PDF 都发了','Greeting and PDF both sent')+'</button>'+
     '<button class="link" style="margin-top:8px" data-a="pdfSkipMark">'+t('不用发（已经给了纸本／没有 WhatsApp）','Not needed (paper copy given / no WhatsApp)')+'</button>');
   h += '<button class="btn-out" style="margin-top:12px" data-a="mClose">'+t('等一下再发','Later')+'</button>'+
-    '<p class="sub" style="margin:8px 0 0">'+t('还没按「都发了」的话，首页会提醒。','Until you tap "both sent", the home page will remind you.')+'</p>';
+    '<p class="sub" style="margin:8px 0 0">'+(d.pdfDue ? t('还没按「都发了」的话，首页会提醒。','Until you tap "both sent", the home page will remind you.') : d.paper ? t('这份已经印了纸本，首页不会再提醒。','A paper copy was printed, so the home page won\'t remind you.') : '')+'</p>';
   modalShow(h);
 }
 function pdfDueList(){ return isLead() ? S.donations.filter(function(d){ return d.pdfDue && !d.pdfSent; }) : []; }
@@ -2730,7 +2815,7 @@ function markPrintedFromPdf(){
     const ids = tagListFor(S.params).map(function(i){ return i.id; });
     api('markTagsPrinted', S.token, ids, 'Print').then(applyTagOut).catch(function(){});
   } else if (S.view === 'printForm' && S.params.copy) {
-    api('markCopyPrinted', S.token, S.params.id, S.params.copy).then(function(saved){ upsert(S.donations, saved); saveCache(); }).catch(function(){});
+    api('markCopyPrinted', S.token, S.params.id, S.params.copy, 'pdf').then(function(saved){ upsert(S.donations, saved); saveCache(); }).catch(function(){});
   }
 }
 // 打印 + 下载 PDF, under the title on every print screen
@@ -3698,7 +3783,7 @@ document.addEventListener('click', function(e){
     case 'tagSize': LS.set('inv_tagsize', el.getAttribute('data-v')); render(); break;
     case 'openHang': {
       const v = el.getAttribute('data-v'), did = el.getAttribute('data-did'), pid = el.getAttribute('data-place');
-      openHang(v==='tags' ? tagListFor(S.params).map(function(i){ return i.id; }) : did ? piecesOf(did).map(function(i){ return i.id; }) : pid ? itemsIn(pid).map(function(i){ return i.id; }) : []);
+      openHang(v==='left' ? tagPickHangLeft() : v==='tags' ? tagListFor(S.params).map(function(i){ return i.id; }) : did ? piecesOf(did).map(function(i){ return i.id; }) : pid ? itemsIn(pid).map(function(i){ return i.id; }) : []);
       break;
     }
     case 'hangGo': if (S.hang) { hangSetPos(S.hang.i + Number(el.getAttribute('data-d'))); render(); } break;
@@ -3712,8 +3797,8 @@ document.addEventListener('click', function(e){
     case 'hangNext': if (S.hang) { const nx = Math.min(S.hang.i + 1, S.hang.ids.length - 1); if (S.vw && S.vw.hang) viewerGo(nx); else { hangSetPos(nx); render(); window.scrollTo(0,0); } } break;
     case 'hangUndo': if (S.hang) { hangMark(S.hang.ids[S.hang.i], false); if (S.vw && S.vw.hang) renderViewer(); else render(); } break;
     case 'hangSkip': {
-      const H = S.hang, done = hangDone(); if (!H) break;
-      for (let k = 1; k <= H.ids.length; k++) { const j = (H.i + k) % H.ids.length; if (!done[H.ids[j]]) { hangSetPos(j); render(); window.scrollTo(0,0); break; } }
+      const H = S.hang, st = hangStore(); if (!H) break;
+      for (let k = 1; k <= H.ids.length; k++) { const j = (H.i + k) % H.ids.length; if (!hangIs(H.ids[j], st)) { hangSetPos(j); render(); window.scrollTo(0,0); break; } }
       break;
     }
     case 'hangJump': { const inp = $('#hangJumpIn'); if (inp) hangJump(inp.value); break; }
@@ -3869,7 +3954,12 @@ document.addEventListener('click', function(e){
     case 'doPrintCopy': {
       const kind = el.getAttribute('data-v');
       try { setPageSize(); window.print(); } catch (err) { toast(t('这台设备不能打印。','This device can\'t print.'), true); break; }
-      api('markCopyPrinted', S.token, id, kind).then(function(saved){ upsert(S.donations, saved); saveCache(); }).catch(function(){});
+      const wasDue = !!(donById(id)||{}).pdfDue;
+      api('markCopyPrinted', S.token, id, kind, 'paper').then(function(saved){
+        upsert(S.donations, saved); saveCache();
+        // A paper copy in the donor's hand: no need to keep reminding about the PDF
+        if (kind === 'Donor' && saved.paper) toast(t('已记下：印了纸本给供养者 ✓','Noted: paper copy printed for the donor ✓')+(wasDue && isLead() ? t(' 首页不再提醒这一份。',' No more reminder for this one.') : ''));
+      }).catch(function(){});
       break;
     }
     case 'openStuMiss': {
