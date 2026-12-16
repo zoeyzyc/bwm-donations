@@ -73,6 +73,15 @@
   label.pick{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;line-height:1.4}
   label.pick input{width:24px;height:24px;flex:none;margin:2px 0 0;accent-color:var(--green)}
   .tpopen{width:100%;margin:10px 0 12px}
+  .sstep{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;text-align:left;line-height:1.5}
+  .sstep.done{background:var(--green-bg);border-color:#9CC2B1}
+  .sstep .sn{flex:none;width:30px;height:30px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+  .sstep.done .sn{background:#9CC2B1}.sstep b{display:block;font-size:17px}.sstep .sb{display:block;font-size:16px;color:var(--muted);margin:2px 0 8px;word-break:break-all}
+  .sstep .btn{margin:0;width:100%}.btn-soft{opacity:.75}
+  .duec{background:#FFF6DD;border:1.5px solid #E2C77A;border-radius:14px;padding:12px 14px;margin-bottom:12px}
+  .duec>b{display:block;font-size:17px;margin-bottom:6px}
+  .duer{display:flex;justify-content:space-between;align-items:center;width:100%;background:#fff;border:1px solid #E2C77A;border-radius:10px;padding:10px 12px;margin-top:6px;font:inherit;font-size:16px;color:inherit;cursor:pointer;text-align:left}
+  .duer b{color:var(--green);white-space:nowrap;margin-left:8px}
   #hangCard .hgal{margin:0 -16px 0;border-radius:0}
   #hangCard .hgal .hero{width:100%;max-height:54vh;object-fit:contain;background:#efe7d6}
   .href{font-size:28px;font-weight:700;color:var(--ink);letter-spacing:.5px;margin-top:14px;word-break:break-all}
@@ -1252,7 +1261,7 @@ function lastPieceOf(did){
   if (it && it.donationId===did) return it;
   const l = piecesOf(did); return l.length ? l[l.length-1] : null;
 }
-function docMissing(i){ return (i.receipt==='Yes' && !(i.receiptPhotos||[]).length && i.receiptPhotos) || (i.certificate==='Yes' && !(i.certPhotos||[]).length && i.certPhotos); }
+function docMissing(i){ return !i.returned && ((i.receipt==='Yes' && i.receiptCount!==undefined && !docCount(i,'receipt')) || (i.certificate==='Yes' && i.certCount!==undefined && !docCount(i,'certificate'))); }
 function tagCards(items){
   const unTag = items.filter(function(i){ return !i.tagPrinted; }), unHand = items.filter(function(i){ return !i.holder; });
   return (unTag.length ? '<button class="todo" data-a="printTags" data-all="1"><span>🏷 '+t(unTag.length+' 件供养牌还没做', unTag.length+' tag'+(unTag.length>1?'s':'')+' not done')+'</span><b>'+t('印／手写','Print / handwritten')+' ›</b></button>' : '')+
@@ -1620,6 +1629,8 @@ const VIEWS = {
       const myItems = S.items.filter(function(i){ return mine.some(function(d){ return d.id===i.donationId; }); });
       if (mine.length) h += '<button class="mytotal" data-a="tab" data-t="donations">'+t('我至今登记了 <b>'+mine.length+'</b> 份记录 · <b>'+myItems.length+'</b> 件供品','So far I\'ve recorded <b>'+mine.length+'</b> record'+(mine.length>1?'s':'')+' · <b>'+myItems.length+'</b> item'+(myItems.length>1?'s':''))+'</button>';
       if (miss.length) h += '<button class="todo" data-a="fixPhotos"><span>'+icon('pen',20)+' '+t(miss.length+' 份记录还没签名／拍照', miss.length+' record'+(miss.length>1?'s':'')+' not signed or photographed')+'</span><b>'+t('去完成','Finish')+' ›</b></button>';
+      const myNoDoc = myItems.filter(docMissing);
+      if (myNoDoc.length) h += '<button class="todo" data-a="openDocMiss"><span>📷 '+t(myNoDoc.length+' 件还没补拍单据／证书', myNoDoc.length+' item'+(myNoDoc.length>1?'s':'')+' missing a receipt / certificate photo')+'</span><b>'+t('去补','Add')+' ›</b></button>';
       h += tagCards(myItems) + tagPickBtn();
       const todays = mine.filter(function(d){ return d.createdIso===today; });
       h += '<div class="sec">'+t('我今天登记的','Recorded by me today')+'</div></div>';
@@ -1636,7 +1647,7 @@ const VIEWS = {
     const pend = S.team.filter(function(m){ return m.status==='pending'; });
     const newCodes = S.codes.filter(function(c){ return c.toCheck; });
     const unplaced = S.items.filter(function(i){ return !placeById(i.placeId); });
-    h += resetCards() + draftCard() + big + prayerCard() +
+    h += resetCards() + draftCard() + pdfDueCard() + big + prayerCard() +
       '<button class="total" data-a="openStats"><span class="k">'+t('至今共收到 · 查看统计 ›','Received so far · See stats ›')+'</span><div class="nums">'+
       '<div><b>'+S.donations.length+'</b><span class="u">'+t('供养记录','Records')+'</span></div>'+
       '<div><b>'+S.items.length+'</b><span class="u">'+t('供品','Items')+'</span></div></div></button>'+
@@ -1834,6 +1845,7 @@ const VIEWS = {
         '<div class="okc">'+icon('check',34)+'</div>'+
         '<p style="text-align:center;font-size:20px;margin:0 0 4px"><b>'+t('三方都签好了','All three have signed')+'</b></p>'+
         '<p class="sub" style="text-align:center;margin:0 0 16px">'+t('供养者、见证人、接收人 · ','Donor, witness, receiver · ')+esc(d.signedAt)+'</p>'+
+        (d.pdfSent ? '<p class="ok" style="margin:0 0 12px">📄 '+t('PDF 已发给供养者 · ','PDF sent to the donor · ')+esc(d.pdfSent)+'</p>' : d.pdfDue && isLead() ? '<button class="btn" style="width:100%;margin:0 0 12px" data-a="sendDue" data-id="'+esc(d.id)+'">📄 '+t('发 PDF 给供养者','Send the PDF to the donor')+'</button>' : '')+
         (canPrint(d) ? '<div class="sec">'+t('要印出来吗？（选填）','Print copies? (optional)')+'</div>'+
           copy('Donor', t('供养者存执','Donor\'s copy'), t('给供养者带回家','For the donor to take home'))+
           copy('Office', t('寺院存档','Office copy'), t('原始单据、证书夹在后面存档','Clip the original receipts and certificates behind it')) : '')+
@@ -1960,6 +1972,7 @@ const VIEWS = {
         (it.receiptPhotos||[]).map(function(id){ return docTile(it, id, t('单据','Receipt')); }).join('')+
         (it.certPhotos||[]).map(function(id){ return docTile(it, id, t('证书','Certificate')); }).join('')+
         '</div>' : '')+
+      '<div style="margin-bottom:16px">'+docAddHtml(it)+'</div>'+
       (d ? '<p class="lbl">'+t('供养记录','Record')+'</p><button class="row" style="border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;background:var(--card)" data-a="openDonation" data-id="'+esc(d.id)+'">'+
            '<div class="txt"><p class="name">'+esc(donName(d))+'</p><p class="meta">'+esc(d.date)+' · '+pieceCount(piecesOf(d.id).length)+'</p></div><span class="chev">'+icon('chev',20)+'</span></button>' : '')+
       '<p class="lbl">'+t('存放处','Storage')+'</p>'+
@@ -2146,7 +2159,7 @@ const VIEWS = {
   docMiss: function(){
     const list = S.items.filter(docMissing);
     return topBar(t('缺单据／证书照片','Missing receipt / certificate photos'))+
-      '<div class="pad"><p class="sub" style="margin:0">'+t('这些供品选了有单据或证书，但还没拍照。打开供品，按修改，补拍。','These items are marked with a receipt or certificate but have no photo. Open one, tap Edit, and add the photo.')+'</p></div>'+
+      '<div class="pad"><p class="sub" style="margin:0">'+t('这些供品选了有单据或证书，但还没拍照。打开供品，在「补拍」那里拍照或选文件。','These items are marked with a receipt or certificate but have no photo. Open one, tap Edit, and add the photo.')+'</p></div>'+
       (list.length ? list.map(itemRow).join('') : '<div class="empty">'+t('都拍好了。','All done.')+'</div>');
   },
 
@@ -2566,6 +2579,7 @@ function startPdf(el){
 }
 function showPdfReady(){
   const P = S.pdf, share = canSharePdf(), D = pdfDonor();
+  if (D && S.view === 'printForm') return showSendSteps();
   modalShow('<p class="h2">'+t('PDF 做好了','PDF ready')+'</p><p class="sub" style="margin:0 0 12px">'+esc(P.name)+' · '+P.paper+' · '+t(P.pages+' 页', P.pages+' page'+(P.pages>1?'s':''))+'</p>'+
     (D && share ? '<button class="btn" style="margin-bottom:6px" data-a="pdfShareDonor">📤 '+t('发给供养者','Send to the donor')+(D.hi ? '（'+esc(D.hi)+'）' : '')+'</button>'+
       '<p class="sub" style="margin:0 0 10px">'+t('选 WhatsApp，再选供养者；PDF 和问候语会一起发出。','Pick WhatsApp, then the donor; the PDF goes with a short greeting.')+'</p>' : '')+
@@ -2574,6 +2588,45 @@ function showPdfReady(){
     (share ? '<button class="'+(D?'btn2':'btn')+'" style="width:100%;margin-bottom:10px" data-a="pdfShare">📤 '+t('分享 PDF（发到其他对话）','Share the PDF (other chats)')+'</button>' : '')+
     '<button class="'+(share?'btn2':'btn')+'" style="width:100%;margin-bottom:10px" data-a="pdfSave">⬇ '+t('存到这台设备','Save to this device')+'</button>'+
     '<button class="btn-out" data-a="mClose">'+t('关闭','Close')+'</button>');
+}
+// Sending the signed form to the donor: in order, so the greeting and the PDF both go out without coming back
+function showSendSteps(){
+  const P = S.pdf, share = canSharePdf(), D = pdfDonor(), d = donById(S.params.id); if (!P || !D || !d) return;
+  const st = S.sendSt = S.sendSt && S.sendSt.id === d.id ? S.sendSt : { id: d.id, saved: false, opened: false, shared: false };
+  const step = function(n, done, title, body){ return '<div class="sstep'+(done?' done':'')+'"><span class="sn">'+(done?'✓':n)+'</span><div><b>'+title+'</b>'+body+'</div></div>'; };
+  let h = '<p class="h2">'+t('发给供养者','Send to the donor')+'</p><p class="sub" style="margin:0 0 12px">'+esc(D.hi || donName(d))+(d.pdfSent ? ' · ✓ '+t('之前已发过 ','sent before ')+esc(d.pdfSent) : '')+'</p>';
+  if (share) {
+    h += step(1, st.shared, t('一次发出问候和 PDF','Send the greeting and PDF together'),
+      '<span class="sb">'+t('选 WhatsApp，再选供养者。','Pick WhatsApp, then the donor.')+'</span><button class="btn" data-a="pdfShareDonor">📤 '+t('发给供养者','Send to the donor')+'</button>');
+  } else {
+    h += step(1, st.saved, t('先存 PDF','Save the PDF first'),
+      '<span class="sb">'+esc(P.name)+'</span>'+(st.saved ? '' : '<button class="btn" data-a="pdfSaveStep">⬇ '+t('存到这台设备','Save to this device')+'</button>'));
+    h += step(2, st.opened, t('打开 WhatsApp，发问候语','Open WhatsApp and send the greeting'),
+      '<span class="sb">'+t('问候语已经写好。发出后，在同一个对话按 📎 →「文件」，选刚存的 PDF。','The greeting is written for you. After sending it, tap 📎 → Document in the same chat and pick the PDF you saved.')+'</span>'+
+      (D.wa ? '<a class="btn'+(st.saved?'':' btn-soft')+'" style="display:block;text-align:center;text-decoration:none" href="'+esc(D.wa)+'" target="_blank" rel="noopener" data-a="sendOpened">💬 '+t('打开 '+(D.name||'供养者')+' 的 WhatsApp','Open '+(D.name||'the donor')+'\'s WhatsApp')+'</a>' : ''));
+  }
+  h += step(share ? 2 : 3, false, t('两样都发了？','Both sent?'),
+    '<button class="btn2" style="width:100%" data-a="pdfSentMark">✓ '+t('问候和 PDF 都发了','Greeting and PDF both sent')+'</button>'+
+    '<button class="link" style="margin-top:8px" data-a="pdfSkipMark">'+t('不用发（已经给了纸本／没有 WhatsApp）','Not needed (paper copy given / no WhatsApp)')+'</button>');
+  h += '<button class="btn-out" style="margin-top:12px" data-a="mClose">'+t('等一下再发','Later')+'</button>'+
+    '<p class="sub" style="margin:8px 0 0">'+t('还没按「都发了」的话，首页会提醒。','Until you tap "both sent", the home page will remind you.')+'</p>';
+  modalShow(h);
+}
+function pdfDueList(){ return isLead() ? S.donations.filter(function(d){ return d.pdfDue && !d.pdfSent; }) : []; }
+function pdfDueCard(){
+  const L = pdfDueList(); if (!L.length) return '';
+  return '<div class="duec"><b>📄 '+t(L.length+' 份还没发 PDF 给供养者', L.length+' PDF'+(L.length>1?'s':'')+' not yet sent to donors')+'</b>'+
+    L.slice(0, 5).map(function(d){ return '<button class="duer" data-a="sendDue" data-id="'+esc(d.id)+'"><span>'+esc(donName(d))+' · '+esc(d.date)+'</span><b>'+t('继续发 ›','Send ›')+'</b></button>'; }).join('')+
+    (L.length > 5 ? '<p class="sub" style="margin:6px 0 0">'+t('还有 '+(L.length-5)+' 份','and '+(L.length-5)+' more')+'</p>' : '')+'</div>';
+}
+function markSent(skip){
+  const d = donById(S.params.id); if (!d) return;
+  modalSaving(t('保存中…','Saving…'));
+  api('markPdfSent', S.token, d.id, !!skip).then(function(saved){
+    upsert(S.donations, saved); saveCache(); S.sendSt = null; modalClose();
+    toast(skip ? t('好的，不再提醒','OK, no more reminders') : t('已记下：发给供养者了 ✓','Noted: sent to the donor ✓'));
+    if (S.params.due) back(); else render();
+  }).catch(function(err){ modalClose(); toast(errMsg(err), true); });
 }
 // Making the PDF counts like pressing 打印 (tags and signed copies are marked the same way)
 function markPrintedFromPdf(){
@@ -3183,9 +3236,14 @@ function docBoxHtml(k){
         (e.st==='ok' ? '<span class="okb">'+icon('check',18)+'</span>' : '')+
         '<button type="button" class="rm" data-a="rmDoc" data-k="'+k+'" data-i="'+i+'" aria-label="'+t('删除照片','Remove photo')+'">×</button></div>';
     }).join('')+'</div>' : '')+
-    (list.length < MAX_DOCS ? '<div class="docbtns"><button type="button" class="docbtn" data-a="pickDoc" data-k="'+k+'">'+icon('camera',20)+t('拍照','Photo')+'</button>'+
-      '<button type="button" class="docbtn" data-a="pickDocFile" data-k="'+k+'">'+icon('file',20)+t('选文件','File')+'</button></div>'+
-      (list.length ? '' : '<p class="sub" style="margin:6px 0 0">'+t('PDF 或图片，每份最大 5 MB','PDF or image, up to 5 MB each')+'</p>') : '');
+    (list.length < MAX_DOCS ? docBtns(k, '') +
+      (list.length ? '' : '<p class="sub" style="margin:6px 0 0">'+t('PDF 或图片，每份最大 5 MB。可以等一下再拍，先保存也可以。','PDF or image, up to 5 MB each. You can add it later; saving first is fine.')+'</p>') : '');
+}
+// Labels open the file picker natively: some phones ignore a picker opened from a script
+function docBtns(k, itemId){
+  const ex = ' data-k="'+k+'"'+(itemId ? ' data-item="'+esc(itemId)+'"' : '');
+  return '<div class="docbtns"><label class="docbtn" for="docIn" data-a="pickDoc"'+ex+'>'+icon('camera',20)+t('拍照','Photo')+'</label>'+
+    '<label class="docbtn" for="docFileIn" data-a="pickDocFile"'+ex+'>'+icon('file',20)+t('选文件','File')+'</label></div>';
 }
 function renderDocs(k){ const b = $('#doc-'+k); if (b) b.innerHTML = docBoxHtml(k); }
 function pdfCard(name){ return '<span class="pdfc"><span class="ic">PDF</span><span class="fn">'+esc(name||'')+'</span></span>'; }
@@ -3212,6 +3270,7 @@ function openPdf(id, name){
   }).catch(function(err){ toast(errMsg(err), true); });
 }
 function onDocPicked(e){
+  if (S.docItem) return addDocToItem(e);
   const file = (e.target.files || [])[0]; e.target.value = '';
   const form = S.form, k = S.docTarget;
   if (!file || !form || !form.docs || !k) return;
@@ -3231,6 +3290,31 @@ function onDocPicked(e){
   }).catch(function(){ toast(errMsg('PHOTO_INVALID'), true); });
 }
 
+function docCount(i, k){ return k==='receipt' ? (i.receiptPhotos ? i.receiptPhotos.length : (i.receiptCount||0)) : (i.certPhotos ? i.certPhotos.length : (i.certCount||0)); }
+function addDocToItem(e){
+  const file = (e.target.files || [])[0]; e.target.value = '';
+  const itemId = S.docItem, k = S.docTarget; S.docItem = '';
+  if (!file || !itemId || !k) return;
+  const pdf = isPdfFile(file);
+  if (!pdf && file.type && !/^image\//.test(file.type)) { toast(errMsg('DOC_NOT_PDF'), true); return; }
+  modalSaving(t('上传中…','Uploading…'));
+  (pdf ? readPdf(file) : compressImage(file, 1800, 0.8)).then(function(d){
+    return api('uploadPhoto', S.token, d, 'doc').then(function(id){ return api('addItemDocs', S.token, itemId, k, [id]); });
+  }).then(function(saved){
+    upsert(S.items, saved); S.items.sort(byRef); saveCache(); modalClose(); render();
+    toast(k==='receipt' ? t('单据已补上 ✓','Receipt added ✓') : t('证书已补上 ✓','Certificate added ✓'));
+  }).catch(function(err){ modalClose(); toast(errMsg(err), true); });
+}
+function docAddHtml(it){
+  const d = donById(it.donationId);
+  if (it.returned || !canHandleItem(it)) return '';
+  const kinds = ['receipt','certificate'].filter(function(k){ return it[k]==='Yes' && docCount(it, k) < MAX_DOCS; });
+  if (!kinds.length) return '';
+  return kinds.map(function(k){
+    const n = docCount(it, k), name = k==='receipt' ? t('单据','receipt') : t('证书','certificate');
+    return '<p class="lbl">'+t('补拍'+name, 'Add the '+name)+' · '+(n ? t('已有 '+n+' 张', n+' already') : '<span style="color:var(--warn)">'+t('还没有照片','no photo yet')+'</span>')+'</p>'+docBtns(k, it.id);
+  }).join('') + (isLead() ? '' : '<p class="sub" style="margin:6px 0 16px">'+t('补上后只有负责人、管理员看得到照片。','Once added, only leads and admins can see these photos.')+'</p>');
+}
 function runSave(retryFn, call, onSaved, label){
   if (S.saving) return;
   S.saving = true; showFormErr('');
@@ -3265,14 +3349,7 @@ function submitItem(){
   if (w!=='' && (isNaN(Number(w)) || Number(w)<=0)) return formProblem(errMsg('WEIGHT_INVALID'));
   if (S.picking) return formProblem(t('照片还在处理，请稍等。','Photos are still being prepared. One moment.'));
   if (!f.photos || !f.photos.length) { showFormErr(errMsg('PHOTO_REQUIRED')); const pb = $('#photoBox'); if (pb) { pb.classList.add('need'); if (pb.scrollIntoView) pb.scrollIntoView({block:'center'}); } return; }
-  // 有单据／证书 but no photo of it: say so once; a second tap saves anyway
-  const noDoc = f.docsKnown ? ['receipt','certificate'].filter(function(k){ return f[k]==='Yes' && !(f.docs[k]||[]).length; }) : [];
-  if (noDoc.length && !f.docWarned) {
-    f.docWarned = true;
-    const what = noDoc.map(function(k){ return k==='receipt' ? t('单据','receipt') : t('证书','certificate'); }).join(t('和',' and '));
-    return formProblem(t('选了有'+what+'，但还没拍照。请在上面按「拍照」补上；'+(isLead()?'':'保存后只有负责人能补拍。')+'要先保存，再按一次保存。',
-                         'You chose a '+what+' but haven\'t photographed it. Tap "Photo" above to add it'+(isLead()?'':' (after saving, only leads can add it)')+'. To save anyway, tap Save again.'));
-  }
+  // Receipt / certificate photos are optional here: they can be added afterwards (补拍单据／证书)
   runSave(submitItem, function(f){
     return api('saveItem', S.token, { id:f.id, donationId:f.donationId, name:f.name, type:f.typeCode, material:f.matCode,
       value:f.value, weight:f.weight, receipt:f.receipt, certificate:f.certificate,
@@ -3741,7 +3818,12 @@ document.addEventListener('click', function(e){
     case 'doPdf': modalClose(); startPdf(el.closest('.pbar') ? el : null); break;
     case 'pdfSave': savePdf(); break;
     case 'pdfShare': sharePdf(); break;
-    case 'pdfShareDonor': { const D = pdfDonor(); sharePdf(D ? D.msg : ''); break; }
+    case 'pdfShareDonor': { const D = pdfDonor(); sharePdf(D ? D.msg : ''); if (S.sendSt) { S.sendSt.shared = true; setTimeout(showSendSteps, 300); } break; }
+    case 'pdfSaveStep': savePdf(); if (S.sendSt) { S.sendSt.saved = true; showSendSteps(); } break;
+    case 'sendOpened': if (S.sendSt) { S.sendSt.opened = true; setTimeout(showSendSteps, 300); } break;
+    case 'pdfSentMark': markSent(false); break;
+    case 'pdfSkipMark': markSent(true); break;
+    case 'sendDue': { go('printForm', {id:id, copy:'Donor', due:1}); setTimeout(function(){ startPdf(null); }, 120); break; }
     case 'doPrint': try { setPageSize(); window.print(); } catch (err) { toast(t('这台设备不能打印。','This device can\'t print.'), true); } break;
     case 'editItem': openItemForm(id); go('itemForm', {id:id}); break;
     case 'handOver': S.form = { form:'hand', id:id, toName:'', toPhone:'', date:todayIso(), placeId:'', notes:'' }; go('handForm', {id:id}); break;
@@ -3801,8 +3883,7 @@ document.addEventListener('click', function(e){
       }
       showFormErr(''); renderRecvChips(); break;
     }
-    case 'pickDoc': S.docTarget = el.getAttribute('data-k'); $('#docIn').click(); break;
-    case 'pickDocFile': S.docTarget = el.getAttribute('data-k'); $('#docFileIn').click(); break;
+    case 'pickDoc': case 'pickDocFile': S.docTarget = el.getAttribute('data-k'); S.docItem = el.getAttribute('data-item') || ''; break;
     case 'rmDoc': { const k = el.getAttribute('data-k'); S.form.docs[k].splice(Number(el.getAttribute('data-i')), 1); renderDocs(k); break; }
     case 'viewDoc': if (el.getAttribute('data-pdf')) { openPdf(el.getAttribute('data-id'), el.getAttribute('data-n')); break; }
       openViewer([el.getAttribute('data-id')], 0); break;
