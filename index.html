@@ -279,6 +279,25 @@
   .gal{position:relative;background:#1b1b1b}
   .gal .hero{touch-action:pan-y;height:300px;object-fit:contain;background:#1b1b1b;cursor:zoom-in}
   .zoomhint{position:absolute;left:12px;bottom:12px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:2px 12px;pointer-events:none}
+  /* daily report */
+  .rp-tools{display:flex;gap:8px;padding:12px 16px 0;flex-wrap:wrap}
+  .rp-tools .chip{margin:0}
+  .rp-date{flex:1;min-width:150px}
+  .rp{background:#fff;margin:12px 12px 0;border:1px solid var(--line);border-radius:14px;padding:16px}
+  .rp h2{font-family:var(--serif);color:var(--navy);margin:0;font-size:22px}
+  .rp .d{color:var(--muted);margin:2px 0 12px}
+  .rp-nums{display:flex;gap:8px;margin-bottom:10px}.rp-nums div{flex:1;background:var(--cream);border-radius:12px;padding:8px 10px}.rp-nums b{display:block;font-size:24px;color:var(--green)}
+  .rp-types{margin:0 0 4px;line-height:1.6}
+  .rp-don{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+  .rp-don .h{display:flex;justify-content:space-between;align-items:center;gap:8px}.rp-don .h b{font-size:18px}
+  .rp-don .m{color:var(--muted);margin:2px 0 8px}
+  .rp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rp-it{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+  .rp-it .p{width:100%;height:110px;object-fit:contain;background:#1b1b1b;display:block}
+  .rp-it .p.ph-empty{display:flex;align-items:center;justify-content:center;color:#888}
+  .rp-it .t{padding:6px 8px}.rp-it .r{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700}.rp-it .n{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rp-todo{background:var(--danger-bg);color:var(--danger);border-radius:10px;padding:8px 10px;margin-top:12px}
+  .rp-img{display:block;width:100%;border-radius:10px;border:1px solid var(--line)}
   /* full-screen photo viewer */
   #viewer{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column}
   #viewer[hidden]{display:none}
@@ -817,6 +836,134 @@ function galleryHtml(){
   }
   return h;
 }
+/* ───────── Daily report (picture / text for 法师) ───────── */
+function wdName(iso){ const d = new Date(iso+'T00:00:00Z').getUTCDay(); return [t('星期日','Sun'),t('星期一','Mon'),t('星期二','Tue'),t('星期三','Wed'),t('星期四','Thu'),t('星期五','Fri'),t('星期六','Sat')][d]; }
+function isoDmy(iso){ return iso ? iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4) : ''; }
+function reportData(){
+  const from = S.rpFrom || todayIso(), to = S.rpTo || from;
+  const dons = S.donations.filter(function(d){ return d.dateIso >= from && d.dateIso <= to; })
+    .sort(function(a,b){ return (a.dateIso||'').localeCompare(b.dateIso||'') || piecesOf(b.id).length - piecesOf(a.id).length; });
+  const items = []; dons.forEach(function(d){ piecesOf(d.id).forEach(function(i){ items.push(i); }); });
+  const tc = {}; items.forEach(function(i){ tc[i.type] = (tc[i.type]||0) + 1; });
+  const typeLine = Object.keys(tc).sort(function(a,b){ return tc[b]-tc[a]; }).map(function(c){ return codeName('Type', c)+' '+tc[c]; }).join(' · ');
+  const pc = {}; items.forEach(function(i){ const p = placeById(i.placeId); if (p) { const k = placeLabel(p); pc[k] = (pc[k]||0) + 1; } });
+  const placeLine = Object.keys(pc).map(function(k){ return k+'（'+pc[k]+'）'; }).join(' · ');
+  const handed = items.filter(function(i){ return /本闻/.test(i.holder||''); }).length;
+  const groups = dons.map(function(d){
+    const its = piecesOf(d.id);
+    const name = d.anonymous ? '善信' : (d.donor || '—');
+    const status = d.signed ? ['ok', '✍ '+t('手机签名','Signed')] : d.formCount ? ['ph', '📷 '+t('表格已拍','Form photo')] : ['bad', t('未签名','Not signed')];
+    return { d: d, name: name, items: its, status: status,
+      badge: '<span class="sbadge '+status[0]+'">'+status[1]+'</span>',
+      meta: [from!==to ? isoDmy(d.dateIso) : '', pieceCount(its.length), d.receivedBy ? t('接收 ','Rcvd ')+d.receivedBy : '', d.witness ? t('见证 ','Witness ')+d.witness : ''].filter(Boolean).join(' · ') };
+  });
+  const todo = [];
+  const uns = dons.filter(missingPhoto); if (uns.length) todo.push(t(uns.length+' 份未签名','not signed: '+uns.length)+'（'+uns.map(function(d){ return d.anonymous ? '善信' : d.donor; }).join('、')+'）');
+  const notH = items.filter(function(i){ return !i.holder; }).length; if (notH) todo.push(t(notH+' 件还没交接', notH+' not handed over'));
+  const notP = items.filter(function(i){ return !placeById(i.placeId); }).length; if (notP) todo.push(t(notP+' 件未定存放处', notP+' with no storage'));
+  const docs = items.filter(docMissing).length; if (docs) todo.push(t(docs+' 件缺单据／证书照片', docs+' missing receipt / cert. photos'));
+  const title = from===to ? isoDmy(from)+'（'+wdName(from)+'）' : isoDmy(from)+' – '+isoDmy(to);
+  return { from: from, to: to, dons: dons, items: items, typeLine: typeLine, placeLine: placeLine, handed: handed, groups: groups, todo: todo, title: title };
+}
+function reportText(){
+  const R = reportData();
+  let s = '🙏 吉祥！\n供金饰百宝 · '+R.title+'\n\n'+
+    (R.from===R.to ? '今日' : '这段时间')+'收到 '+R.dons.length+' 份供养，共 '+R.items.length+' 件供品：\n'+R.typeLine+'\n\n'+
+    R.groups.map(function(g, k){ return (k+1)+'. '+g.name+' · '+g.items.length+' 件'+(g.status[0]==='bad' ? '（未签名）' : ''); }).join('\n')+'\n';
+  if (R.handed) s += '\n✅ '+R.handed+' 件已交本闻法师'+(R.placeLine ? '，存放 '+R.placeLine : '');
+  if (R.todo.length) s += '\n⏳ 待处理：'+R.todo.join(' · ');
+  return s;
+}
+function copyReportText(){
+  const txt = reportText();
+  (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function(){
+    toast(t('已复制，可以贴到 WhatsApp','Copied: paste it into WhatsApp'));
+  }).catch(function(){
+    modalShow('<p class="h2">'+t('复制这段文字','Copy this text')+'</p><textarea class="in" style="height:320px" readonly>'+esc(txt)+'</textarea><button class="btn-out" style="margin-top:12px" data-a="mClose">'+t('关闭','Close')+'</button>');
+  });
+}
+function loadImg(src){ return new Promise(function(res){ const im = new Image(); im.onload = function(){ res(im); }; im.onerror = function(){ res(null); }; im.src = src; }); }
+function photoData(id){
+  if (!id) return Promise.resolve('');
+  if (S.photoCache[id]) return Promise.resolve(S.photoCache[id]);
+  if (!S.photoPending[id]) S.photoPending[id] = api('getPhoto', S.token, id);
+  return S.photoPending[id].then(function(d){ S.photoCache[id] = d; return d; }).catch(function(){ delete S.photoPending[id]; return ''; });
+}
+// Draws the report on a canvas (photos come through the app, so the picture can be saved and shared).
+function makeReportPng(btn){
+  const R = reportData(); if (!R.dons.length) return;
+  if (btn) btn.disabled = true;
+  modalSaving(t('正在做图片…（'+R.items.length+' 张照片）','Making the picture… ('+R.items.length+' photos)'));
+  const ids = R.items.map(function(i){ return i.photos[0]; });
+  let k = 0; const out = new Array(ids.length);
+  function worker(){ if (k >= ids.length) return Promise.resolve(); const n = k++;
+    return photoData(ids[n]).then(function(d){ return d ? loadImg(d) : null; }).then(function(im){ out[n] = im; return worker(); }); }
+  Promise.all([worker(), worker(), worker(), worker()]).then(function(){
+    const W = 1080, P = 48, COLS = 3, GAP = 18, CW = (W - P*2 - GAP*(COLS-1)) / COLS, PH = CW * 0.75, CH = PH + 92;
+    const SERIF = '"Noto Serif SC","Songti SC","STSong",serif', SANS = '"Noto Sans SC","PingFang SC","Microsoft YaHei",Roboto,sans-serif', MONO = 'ui-monospace,Menlo,Consolas,monospace';
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    function wrap(txt, maxW){ const lines = []; let cur = ''; Array.from(txt).forEach(function(ch){ if (g.measureText(cur+ch).width > maxW && cur) { lines.push(cur); cur = ch; } else cur += ch; }); if (cur) lines.push(cur); return lines; }
+    function fit(txt, maxW){ if (g.measureText(txt).width <= maxW) return txt; let s2 = txt; while (s2 && g.measureText(s2+'…').width > maxW) s2 = s2.slice(0,-1); return s2+'…'; }
+    function rr(x, y, w, h, r, fill, stroke){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); } }
+    // measure height first
+    g.font = '30px '+SANS;
+    const typeLines = wrap(R.typeLine, W-P*2), placeLines = R.placeLine ? wrap('存放：'+R.placeLine, W-P*2) : [];
+    const todoLines = R.todo.length ? wrap('待处理：'+R.todo.join(' · '), W-P*2-40) : [];
+    let H = 230 + 170 + (typeLines.length + placeLines.length) * 46 + 30;
+    R.groups.forEach(function(gr){ H += 130 + Math.ceil(gr.items.length / COLS) * (CH + GAP); });
+    H += (todoLines.length ? todoLines.length * 44 + 50 : 0) + 90;
+    c.width = W; c.height = H;
+    g.fillStyle = '#faf6ee'; g.fillRect(0, 0, W, H);
+    // header
+    g.fillStyle = '#0f1a30'; g.fillRect(0, 0, W, 200);
+    g.fillStyle = '#d8b46a'; g.font = '30px '+SERIF; g.fillText('供金饰百宝 · 吉祥宝聚寺', P, 70);
+    g.font = 'bold 56px '+SERIF; g.fillText(R.from===R.to ? '每日报告' : '报告', P, 140);
+    g.fillStyle = '#efe6d2'; g.font = '32px '+SANS; g.fillText(R.title, P, 182);
+    let y = 230;
+    // numbers
+    const nums = [[R.dons.length, '份供养'], [R.items.length, '件供品'], [R.handed, '已交本闻法师']], NW = (W - P*2 - 2*GAP) / 3;
+    nums.forEach(function(n, i){ const x = P + i*(NW+GAP); rr(x, y, NW, 140, 20, '#f3ead8'); g.fillStyle = '#1f4a3f'; g.font = 'bold 64px '+SANS; g.fillText(String(n[0]), x+24, y+74); g.fillStyle = '#5e5446'; g.font = '30px '+SANS; g.fillText(n[1], x+24, y+118); });
+    y += 170;
+    g.fillStyle = '#2a2420'; g.font = '30px '+SANS;
+    typeLines.concat(placeLines).forEach(function(l){ y += 40; g.fillText(l, P, y); y += 6; });
+    y += 30;
+    // donors
+    R.groups.forEach(function(gr){
+      g.strokeStyle = '#e4d9c3'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, y); g.lineTo(W-P, y); g.stroke();
+      y += 56; g.fillStyle = '#2a2420'; g.font = 'bold 40px '+SANS; g.fillText(fit(gr.name, W-P*2-260), P, y);
+      const bc = gr.status[0]==='ok' ? ['#e3efe9','#1f4a3f'] : gr.status[0]==='ph' ? ['#efe3c9','#6f5220'] : ['#f7e1de','#9c2f24'];
+      g.font = 'bold 28px '+SANS; const bw = g.measureText(gr.status[1]).width + 36; rr(W-P-bw, y-38, bw, 48, 24, bc[0]); g.fillStyle = bc[1]; g.fillText(gr.status[1], W-P-bw+18, y-4);
+      y += 46; g.fillStyle = '#6d6252'; g.font = '28px '+SANS; g.fillText(fit(gr.meta, W-P*2), P, y);
+      y += 28;
+      gr.items.forEach(function(it, i){
+        const col = i % COLS, x = P + col*(CW+GAP); if (col===0 && i) y += CH + GAP;
+        rr(x, y, CW, CH, 14, '#ffffff', '#e4d9c3');
+        g.save(); rr(x, y, CW, PH, 14); g.clip(); g.fillStyle = '#1b1b1b'; g.fillRect(x, y, CW, PH);
+        const im = out[R.items.indexOf(it)];
+        if (im) { const s3 = Math.min(CW / im.width, PH / im.height), w = im.width*s3, h = im.height*s3; g.drawImage(im, x+(CW-w)/2, y+(PH-h)/2, w, h); }
+        g.restore();
+        g.fillStyle = '#2a2420'; g.font = 'bold 26px '+MONO; g.fillText(fit(it.ref, CW-20), x+12, y+PH+36);
+        g.fillStyle = '#6d6252'; g.font = '24px '+SANS; g.fillText(fit(it.name + (it.weight ? ' · '+it.weight+' g' : ''), CW-24), x+12, y+PH+72);
+      });
+      y += CH + GAP + 20;
+    });
+    if (todoLines.length) { rr(P, y, W-P*2, todoLines.length*44 + 30, 16, '#f7e1de'); g.fillStyle = '#9c2f24'; g.font = '30px '+SANS; todoLines.forEach(function(l, i){ g.fillText(l, P+20, y + 46 + i*44); }); y += todoLines.length*44 + 50; }
+    g.fillStyle = '#9a8f7e'; g.font = '24px '+SANS; g.fillText('供养登记应用 · 生成于 '+todayDmy(), P, H - 36);
+    return new Promise(function(res){ c.toBlob(function(b){ res(b); }, 'image/png'); });
+  }).then(function(blob){
+    S.rpBlob = blob; S.rpPng = URL.createObjectURL(blob);
+    modalClose(); if (btn) btn.disabled = false; render(); window.scrollTo(0,0);
+  }).catch(function(err){ if (btn) btn.disabled = false; modalFailed(err, function(){ makeReportPng(btn); }, false); });
+}
+function shareReportPng(){
+  const R = reportData(), name = '供金饰百宝_'+(R.from===R.to ? R.from : R.from+'_'+R.to)+'.png';
+  if (!S.rpBlob) return;
+  const file = new File([S.rpBlob], name, {type:'image/png'});
+  if (navigator.canShare && navigator.canShare({files:[file]})) { navigator.share({files:[file]}).catch(function(){}); return; }
+  const a = document.createElement('a'); a.href = S.rpPng; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  toast(t('图片已下载','Picture downloaded'));
+}
+
 /* Full-screen photo viewer: whole photo, tap to zoom (or pinch), swipe or arrows for the next one */
 function openViewer(ids, i){
   ids = (ids || []).filter(Boolean); if (!ids.length) return;
@@ -859,7 +1006,7 @@ document.addEventListener('touchend', function(e){
 /* ───────── Navigation ───────── */
 const TAB_OF = { home:'home', formWay:'home', donationForm:'home', itemForm:'home', saved:'home', finish:'home',
                  items:'items', item:'items', handForm:'items', donations:'donations', donation:'donations', printForm:'donations', printBlank:'home', returnForm:'items', returnView:'items', printReturn:'items',
-                 places:'places', place:'places', placeForm:'places', team:'team', stats:'home', prayer:'home', printTags:'home', handMany:'home', docMiss:'home', moveMany:'places', sign:'donations' };
+                 places:'places', place:'places', placeForm:'places', team:'team', stats:'home', prayer:'home', printTags:'home', report:'home', handMany:'home', docMiss:'home', moveMany:'places', sign:'donations' };
 const FORM_VIEWS = ['itemForm','placeForm','donationForm','handForm','returnForm','handMany','moveMany'];
 const OPEN_VIEWS = ['loading','login','register','pending','setpin'];
 function go(view, params, opts){
@@ -1255,6 +1402,7 @@ const VIEWS = {
       '<button class="total" data-a="openStats"><span class="k">'+t('至今共收到 · 查看统计 ›','Received so far · See stats ›')+'</span><div class="nums">'+
       '<div><b>'+S.donations.length+'</b><span class="u">'+t('供养记录','Records')+'</span></div>'+
       '<div><b>'+S.items.length+'</b><span class="u">'+t('供品','Items')+'</span></div></div></button>'+
+      '<button class="btn2" style="width:100%;margin:0 0 12px" data-a="openReport">📊 '+t('每日报告 · 可存成图片','Daily report · save as a picture')+'</button>'+
       '<div class="stats"><div class="st"><b>'+donToday.length+'</b><span>'+t('今日记录','Records today')+'</span></div>'+
       '<div class="st"><b>'+itToday.length+'</b><span>'+t('今日供品','Items today')+'</span></div>'+
       '<div class="st"><b>'+people.length+'</b><span>'+t('今日义工','Volunteers today')+'</span></div></div>';
@@ -1280,6 +1428,32 @@ const VIEWS = {
     h += '<div class="sec" style="margin-top:14px">'+t('最近的供养记录','Recent records')+(S.donations.length?'<button class="link" data-a="tab" data-t="donations">'+t('全部','All')+' ›</button>':'')+'</div></div>';
     h += S.donations.length ? S.donations.slice(0,5).map(donRow).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有供养记录。点上面的按钮开始。','No records yet. Tap the button above to start.')+'</div>';
     return h;
+  },
+
+  report: function(){
+    if (!isLead()) return VIEWS.home();
+    const R = reportData(), one = R.from===R.to, tdy = todayIso();
+    let h = topBar(t('每日报告','Daily report'), {k: R.title})+
+      '<div class="rp-tools noprint">'+
+        (one ? '<button class="chip" data-a="rpDay" data-v="prev">‹ '+t('前一天','Day before')+'</button>' : '')+
+        '<button class="chip'+(one && R.from===tdy ? ' on' : '')+'" data-a="rpDay" data-v="today">'+t('今天','Today')+'</button>'+
+        (one && R.from < tdy ? '<button class="chip" data-a="rpDay" data-v="next">'+t('后一天','Day after')+' ›</button>' : '')+
+        '<button class="chip'+(!one ? ' on' : '')+'" data-a="rpDay" data-v="week">'+t('最近 7 天','Last 7 days')+'</button>'+
+        '<input class="in rp-date" id="rpDateIn" type="date" value="'+esc(R.to)+'" max="'+tdy+'" aria-label="'+t('选日期','Pick a date')+'"></div>'+
+      '<div class="rp-tools noprint"><button class="btn" style="flex:1;padding:12px" data-a="rpPng"'+(R.dons.length?'':' disabled')+'>🖼 '+t('存成图片','Save as picture')+'</button>'+
+        '<button class="btn2" style="flex:1;padding:12px" data-a="rpText"'+(R.dons.length?'':' disabled')+'>💬 '+t('复制文字','Copy text')+'</button></div>'+
+      (S.rpPng ? '<div class="pad noprint" style="padding-bottom:0"><div class="note" style="white-space:normal">'+t('图片做好了。按「分享」直接发到 WhatsApp／Telegram，或长按图片保存。','The picture is ready. Tap "Share" to send it to WhatsApp / Telegram, or long-press it to save.')+'</div>'+
+        '<button class="btn gold" style="margin-bottom:10px" data-a="rpShare">📤 '+t('分享图片','Share picture')+'</button><img class="rp-img" src="'+S.rpPng+'" alt=""></div>' : '');
+    if (!R.dons.length) return h + '<div class="empty">'+t('这天没有供养记录。','No records on this day.')+'</div>';
+    h += '<div class="rp"><h2>'+t('供金饰百宝 · ','Item offerings · ')+(one ? t('每日报告','Daily report') : t('报告','Report'))+'</h2><p class="d">'+esc(R.title)+t(' · 吉祥宝聚寺',' · BW Monastery')+'</p>'+
+      '<div class="rp-nums"><div><b>'+R.dons.length+'</b>'+t('份供养','records')+'</div><div><b>'+R.items.length+'</b>'+t('件供品','items')+'</div><div><b>'+R.handed+'</b>'+t('已交本闻法师','with 本闻法师')+'</div></div>'+
+      '<p class="rp-types">'+esc(R.typeLine)+'</p>'+(R.placeLine ? '<p class="rp-types">'+t('存放：','Kept at: ')+esc(R.placeLine)+'</p>' : '');
+    R.groups.forEach(function(g){
+      h += '<div class="rp-don"><div class="h"><b>'+esc(g.name)+'</b>'+g.badge+'</div><p class="m">'+esc(g.meta)+'</p><div class="rp-grid">'+
+        g.items.map(function(i){ return '<div class="rp-it">'+photoTag(i.photos[0], 400, 'p')+'<div class="t"><div class="r">'+esc(i.ref)+'</div><div class="n">'+esc(i.name)+(i.weight ? ' · '+esc(i.weight)+' g' : '')+'</div></div></div>'; }).join('')+'</div></div>';
+    });
+    if (R.todo.length) h += '<div class="rp-todo">'+t('待处理：','To do: ')+esc(R.todo.join(' · '))+'</div>';
+    return h + '</div><div style="height:16px"></div>';
   },
 
   stats: function(){
@@ -2855,6 +3029,16 @@ document.addEventListener('click', function(e){
     case 'openPlace': if (placeById(id)) go('place', {id:id}); break;
     case 'openDonation': if (donById(id)) go('donation', {id:id}); break;
     case 'openStats': if (isLead()) go('stats'); break;
+    case 'openReport': if (isLead()) { S.rpFrom = S.rpTo = todayIso(); S.rpPng = ''; go('report', {}); } break;
+    case 'rpDay': { const k = el.getAttribute('data-v'), tdy = todayIso();
+      if (k==='today') S.rpFrom = S.rpTo = tdy;
+      else if (k==='prev' || k==='next') { const d0 = Date.parse(S.rpFrom+'T00:00:00Z') + (k==='prev' ? -1 : 1) * 86400000; S.rpFrom = S.rpTo = new Date(d0).toISOString().slice(0,10); }
+      else if (k==='week') { S.rpTo = tdy; S.rpFrom = new Date(Date.parse(tdy+'T00:00:00Z') - 6*86400000).toISOString().slice(0,10); }
+      S.rpPng = ''; render(); break; }
+    case 'rpPng': makeReportPng(el); break;
+    case 'rpShare': shareReportPng(); break;
+    case 'rpText': copyReportText(); break;
+    case 'rpPrint': try { setPageSize(); window.print(); } catch (err) { toast(t('这台设备不能打印。','This device can\'t print.'), true); } break;
     case 'openFinish': go('finish', {id:id}); break;
     case 'shotFor': S.params.id = id; break;
     case 'editDonation': openDonationForm(id); go('donationForm', {id:id}); break;
@@ -2955,6 +3139,7 @@ document.addEventListener('input', function(e){
   const tg = e.target;
   if (tg.id==='searchIn') { S.search = tg.value; renderItemList(); return; }
   if (tg.id==='donSearchIn') { S.donSearch = tg.value; renderDonList(); return; }
+  if (tg.id==='rpDateIn') { if (tg.value) { S.rpFrom = S.rpTo = tg.value; S.rpPng = ''; render(); } return; }
   if (tg.classList && tg.classList.contains('pin')) { const v = tg.value.replace(/\D/g,'').slice(0,6); if (v !== tg.value) tg.value = v; return; }
   if (tg.id==='cName' && !S.codeTouched) {
     const letters = tg.value.replace(/[^A-Za-z]/g,'').toUpperCase().slice(0,2);
