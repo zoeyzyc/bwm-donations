@@ -2744,16 +2744,42 @@ function sharePdf(text){
   const data = {files:[f]}; if (text) data.text = text;
   navigator.share(data).catch(function(){});
 }
+// A signed form shows "载入签名…" until its signature pictures arrive from the server (a couple of seconds on a phone
+// that didn't just do the signing). Never make the PDF of that screen: wait for the real form, pictures drawn.
+function formReady(){
+  return new Promise(function(res, rej){
+    const t0 = Date.now(), view = S.view, id = S.params && S.params.id;
+    (function wait(){
+      if (S.view !== view || (S.params && S.params.id) !== id) return rej(new Error('PDF_LEFT'));
+      const d = view === 'printForm' ? donById(id) : null;
+      const needSig = !!(d && d.signed && d.signIds && d.signIds.length);
+      if (needSig && !S.sigCache[d.id]) {
+        if (!S.sigLoading[d.id]) { if (Date.now() - t0 > 400) return rej(new Error('PDF_SIGS')); loadSigs(d); }   // the load failed: say so
+        if (Date.now() - t0 > 45000) return rej(new Error('PDF_SIGS'));
+        return setTimeout(wait, 200);
+      }
+      const main = document.querySelector('main');
+      if (main && /载入签名|Loading signatures/.test(main.innerText || '')) {   // still the placeholder: not the form yet
+        if (Date.now() - t0 > 45000) return rej(new Error('PDF_SIGS'));
+        return setTimeout(wait, 100);
+      }
+      const pend = main ? Array.from(main.querySelectorAll('img')).filter(function(i){ return !i.complete; }) : [];
+      if (pend.length && Date.now() - t0 < 45000) return setTimeout(wait, 100);
+      setTimeout(res, 60);
+    })();
+  });
+}
 function startPdf(el){
   if (el) el.disabled = true;
   modalSaving(t('正在做 PDF…','Making the PDF…'));
-  makePdf().then(function(out){
+  formReady().then(makePdf).then(function(out){
     S.pdf = out; if (el) el.disabled = false;
     markPrintedFromPdf();
     showPdfReady();
   }).catch(function(err){
     if (el) el.disabled = false;
-    modalShow('<p class="h2">'+t('做不了 PDF','Couldn\'t make the PDF')+'</p><p>'+(err && err.message==='PDF_LIB' ? t('需要上网才能做 PDF。请检查网络，再试一次。','Making a PDF needs the internet. Check the connection and try again.') : t('请再试一次。','Please try again.'))+'</p>'+
+    if (err && err.message === 'PDF_LEFT') { modalClose(); return; }
+    modalShow('<p class="h2">'+t('做不了 PDF','Couldn\'t make the PDF')+'</p><p>'+(err && err.message==='PDF_SIGS' ? t('签名还没载入。请检查网络，再试一次。','The signatures haven\'t loaded. Check the connection and try again.') : err && err.message==='PDF_LIB' ? t('需要上网才能做 PDF。请检查网络，再试一次。','Making a PDF needs the internet. Check the connection and try again.') : t('请再试一次。','Please try again.'))+'</p>'+
       '<button class="btn" data-a="doPdf">'+t('再试一次','Try again')+'</button><button class="btn-out" style="margin-top:10px" data-a="mClose">'+t('关闭','Close')+'</button>');
   });
 }
@@ -4039,7 +4065,7 @@ document.addEventListener('click', function(e){
     case 'sendOpened': if (S.sendSt) { S.sendSt.opened = true; setTimeout(showSendSteps, 300); } break;
     case 'pdfSentMark': markSent(false); break;
     case 'pdfSkipMark': markSent(true); break;
-    case 'sendDue': { go('printForm', {id:id, copy:'Donor', due:1}); setTimeout(function(){ startPdf(null); }, 120); break; }
+    case 'sendDue': { go('printForm', {id:id, copy:'Donor', due:1}); startPdf(null); break; }   // startPdf waits for the signatures to show
     case 'doPrint': try { setPageSize(); window.print(); } catch (err) { toast(t('这台设备不能打印。','This device can\'t print.'), true); } break;
     case 'editItem': openItemForm(id); go('itemForm', {id:id}); break;
     case 'handOver': S.form = { form:'hand', id:id, toName:'', toPhone:'', date:todayIso(), placeId:'', notes:'' }; go('handForm', {id:id}); break;
