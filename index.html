@@ -344,6 +344,15 @@
   .rp-seg{display:flex;background:#efe7d8;border-radius:999px;padding:4px;margin:12px 16px 0}
   .rp-seg button{flex:1;border:0;background:none;padding:9px 4px;border-radius:999px;font:inherit;font-size:16px;color:var(--muted);cursor:pointer}
   .rp-seg button.on{background:var(--green);color:#fff;font-weight:700}
+  .dpics{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px;margin:0 0 16px}
+  .dph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}.dph b{color:var(--green);font-size:17px}.dph span{color:var(--muted)}
+  .dpics .tiles{margin-bottom:10px}.dpics .sub{margin:0}
+  .dadd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:2px dashed #cdbb8f;background:var(--paper);color:var(--green);font:inherit;font-size:16px;font-weight:700;line-height:1.3;cursor:pointer;padding:6px;text-align:center}.dadd b{font-size:30px;line-height:1}
+  .dlock{display:flex;gap:8px;align-items:flex-start;background:var(--cream);border-radius:10px;padding:10px 12px;margin-bottom:10px;line-height:1.5}
+  .rp-dl{color:#9a7424;font-weight:700;margin:4px 0 6px}
+  .rp-dp{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+  .rp-dp img,.rp-dp .ph-empty{width:100%;aspect-ratio:1;height:auto;object-fit:cover;border-radius:8px;display:block;background:#1b1b1b}
+  .rp-dp.sm{grid-template-columns:repeat(7,1fr);gap:4px;margin:0 0 6px}.rp-dp.sm img,.rp-dp.sm .ph-empty{aspect-ratio:1;border-radius:6px}
   .rp-sw{display:flex;justify-content:space-between;align-items:center;gap:12px;width:calc(100% - 32px);margin:10px 16px 0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font:inherit;font-size:16px;color:inherit;text-align:left;cursor:pointer}
   .rp-sw .kn{flex:none;width:48px;height:28px;border-radius:14px;background:#cfc6b4;position:relative;transition:background .15s}
   .rp-sw .kn::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
@@ -541,6 +550,8 @@
 <input type="file" id="formGalIn" accept="image/*" multiple hidden>
 <input type="file" id="retCamIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="retGalIn" accept="image/*" multiple hidden>
+<input type="file" id="donorCamIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="donorGalIn" accept="image/*" multiple hidden>
 
 <script>
 /* ───────── Icons ───────── */
@@ -682,6 +693,7 @@ function errMsg(e){
     DOC_TOO_BIG:['文件太大（最大 5 MB），请换一份或改用拍照。','That file is over 5 MB. Try another, or take a photo instead.'],
     DOC_NOT_PDF:['只能选 PDF 或图片。','Please choose a PDF or an image.'],
     PHOTO_LIMIT:['照片太多了。','Too many photos.'],
+    PHOTO_NOT_FOUND:['这张照片已经删了，请刷新。','This photo was already deleted. Refresh.'],
     WEIGHT_INVALID:['重量请填数字，例如 4.86。','Enter the weight as a number, e.g. 4.86.'],
     NOTHING_CHOSEN:['请至少选一件。','Choose at least one item.'],
     PLACE_REQUIRED:['请选择存放处。','Please choose a storage spot.'],
@@ -914,6 +926,62 @@ function galleryHtml(){
 /* ───────── Daily report (picture / text for 法师) ───────── */
 function wdName(iso){ const d = new Date(iso+'T00:00:00Z').getUTCDay(); return [t('星期日','Sun'),t('星期一','Mon'),t('星期二','Tue'),t('星期三','Wed'),t('星期四','Thu'),t('星期五','Fri'),t('星期六','Sat')][d]; }
 function isoDmy(iso){ return iso ? iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4) : ''; }
+const MAX_DONOR_PICS = 20, MAX_RP_DONOR_PICS = 5;
+/* Photos of the donor (holding the trays, the dedication): anyone signed in can add them, any time, even after
+   signing. Who sees them follows who sees the donor's name; everyone sees the ones they added. Not on the form/PDF. */
+function donorPicsHtml(d){
+  const vis = d.donorPhotos || [], n = Math.max(d.donorPhotoCount || 0, vis.length), more = n - vis.length;
+  const ids = JSON.stringify(vis.map(function(p){ return p.id; }));
+  let h = '<div class="dpics"><div class="dph"><b>'+t('供养者照片','Photos of the donor')+'</b>'+(n ? '<span>'+t(n+' 张', n+' photo'+(n>1?'s':''))+'</span>' : '')+'</div>';
+  if (more > 0) h += '<div class="dlock"><span aria-hidden="true">🔒</span><span>'+(d.anonymous
+    ? t('不具名的供养：照片会认出是谁，所以只有负责人和管理员看得到'+(vis.length ? '（你自己加的照片你看得到）' : '')+'；报告里也不会放。','Anonymous donor: photos show who it is, so only leads and admins see them'+(vis.length ? ' (you see the ones you added)' : '')+'. They never go in the report.')
+    : t('还有 '+more+' 张，只有登记的人、负责人和管理员看得到。', more+' more that only the recorder, leads and admins can see.'))+'</span></div>';
+  h += '<div class="tiles">'+vis.map(function(p, k){
+    return '<div class="tilew"><button type="button" class="pick" data-a="viewTile" data-ids="'+esc(ids)+'" data-i="'+k+'" aria-label="'+t('看大图','View photo')+'">'+photoTag(p.id, 400, 'dpimg')+'</button>'+
+      (p.del ? '<button type="button" class="rm" data-a="rmDonorPic" data-id="'+esc(d.id)+'" data-p="'+esc(p.id)+'" aria-label="'+t('删除照片','Delete photo')+'">×</button>' : '')+'</div>';
+  }).join('')+(n < MAX_DONOR_PICS ? '<button type="button" class="tilew dadd" data-a="addDonorPic" data-id="'+esc(d.id)+'"><b aria-hidden="true">＋</b>'+t('加照片','Add photos')+'</button>' : '')+'</div>'+
+    '<p class="sub">'+t('捧着供品、发愿回向时拍的。不会印在表格和 PDF 上。','Taken while holding the tray and making the dedication. Not printed on the form or PDF.')+'</p></div>';
+  return h;
+}
+function openDonorPicAdd(did){
+  S.dpDon = did;
+  modalShow('<p class="h2" style="margin-top:0">'+t('加供养者照片','Add photos of the donor')+'</p><p class="sub" style="margin:0 0 14px">'+t('可以一次选几张。','You can pick several at once.')+'</p>'+
+    '<label class="btn" for="donorCamIn" style="display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:10px">'+icon('camera',20)+t('拍照','Take a photo')+'</label>'+
+    '<label class="btn-out" for="donorGalIn" style="display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:10px">'+icon('image',20)+t('从相册选','Choose from photos')+'</label>'+
+    '<button class="btn-out" style="border:0" data-a="mClose">'+t('取消','Cancel')+'</button>', 'sheet');
+}
+function onDonorPicked(e){
+  const files = Array.from(e.target.files || []); e.target.value = '';
+  const did = S.dpDon, d = donById(did); if (!files.length || !d) return;
+  const room = MAX_DONOR_PICS - Math.max(d.donorPhotoCount || 0, (d.donorPhotos || []).length);
+  const list = files.slice(0, Math.max(0, room)); if (!list.length) { modalClose(); toast(errMsg('PHOTO_LIMIT'), true); return; }
+  const ids = []; let fails = 0, i = 0;
+  function next(){
+    if (i >= list.length) return Promise.resolve();
+    const f = list[i++]; modalSaving(t('上传中…','Uploading…'), i - 1, list.length);
+    return compressImage(f, 1600, 0.8).then(function(data){ return api('uploadPhoto', S.token, data, 'donor'); })
+      .then(function(id){ ids.push(id); }, function(){ fails++; }).then(next);
+  }
+  next().then(function(){
+    if (!ids.length) throw new Error(fails ? 'PHOTO_INVALID' : 'NOTHING_CHOSEN');
+    modalSaving(t('保存中…','Saving…'));
+    return api('addDonorPhotos', S.token, did, ids);
+  }).then(function(saved){
+    upsert(S.donations, saved); saveCache(); modalClose(); render();
+    toast(t('已加 '+ids.length+' 张供养者照片 ✓', ids.length+' photo'+(ids.length>1?'s':'')+' added ✓')+(fails ? t('（'+fails+' 张没上传到）',' ('+fails+' failed)') : '')+(files.length > list.length ? t('（最多 '+MAX_DONOR_PICS+' 张）',' (max '+MAX_DONOR_PICS+')') : ''));
+  }).catch(function(err){ modalClose(); toast(errMsg(err), true); });
+}
+function askRmDonorPic(did, pid){
+  modalShow('<p class="t">'+t('删除这张照片？','Delete this photo?')+'</p><p class="s">'+t('这张供养者照片会从记录里拿掉。','It will be taken off this record.')+'</p>'+
+    '<button class="btn" style="margin-top:14px;background:var(--danger)" data-a="rmDonorPicGo" data-id="'+esc(did)+'" data-p="'+esc(pid)+'">'+t('删除','Delete')+'</button>'+
+    '<button class="btn-out" style="margin-top:10px" data-a="mClose">'+t('取消','Cancel')+'</button>');
+}
+function rmDonorPic(did, pid){
+  modalSaving(t('删除中…','Deleting…'));
+  api('removeDonorPhoto', S.token, did, pid).then(function(saved){
+    upsert(S.donations, saved); saveCache(); modalClose(); render(); toast(t('照片已删除','Photo deleted'));
+  }).catch(function(err){ modalClose(); toast(errMsg(err), true); });
+}
 function reportData(){
   const from = S.rpFrom || todayIso(), to = S.rpTo || from;
   const dons = S.donations.filter(function(d){ return d.dateIso >= from && d.dateIso <= to; })
@@ -931,7 +999,9 @@ function reportData(){
     const its = piecesOf(d.id);
     const name = S.rpNames ? (d.anonymous ? '善信' : (d.donor || '—')) : t('供养 '+(k+1), 'Record '+(k+1));
     const status = d.signed ? ['ok', '✍ '+t('手机签名','Signed')] : d.formCount ? ['ph', '📷 '+t('表格已拍','Form photo')] : ['bad', t('未签名','Not signed')];
-    return { d: d, name: name, items: its, status: status,
+    // Photos of the donor only when that switch is on, at most 5 a record, never an anonymous donor's
+    const pics = S.rpPics && !d.anonymous ? (d.donorPhotos || []).slice(0, MAX_RP_DONOR_PICS).map(function(p){ return p.id; }) : [];
+    return { d: d, name: name, items: its, status: status, pics: pics,
       // 未签名 isn't shown in the report (the home screen still reminds the team); only the done states are
       badge: status[0]==='bad' ? '' : '<span class="sbadge '+status[0]+'">'+status[1]+'</span>',
       meta: [from!==to ? isoDmy(d.dateIso) : '', pieceCount(its.length), d.receivedBy ? t('接收 ','Rcvd ')+d.receivedBy : '', d.witness ? t('见证 ','Witness ')+d.witness : ''].filter(Boolean).join(' · ') };
@@ -981,16 +1051,26 @@ function makeReportPng(btn){
   const R = reportData(); if (!R.dons.length) return;
   if (btn) btn.disabled = true;
   modalSaving(t('正在做图片…（'+R.items.length+' 张照片）','Making the picture… ('+R.items.length+' photos)'));
-  const ids = R.items.map(function(i){ return i.photos[0]; });
+  // donor photos are private, so they always come through the app (no shortcut)
+  const dpIds = []; R.groups.forEach(function(gr){ gr.pics.forEach(function(id){ dpIds.push(id); }); });
+  const NI = R.items.length, ids = R.items.map(function(i){ return i.photos[0]; }).concat(dpIds);
   let k = 0; const out = new Array(ids.length);
+  function dpImg(gi, j){ let n = NI; for (let q = 0; q < gi; q++) n += R.groups[q].pics.length; return out[n + j]; }
   function worker(){ if (k >= ids.length) return Promise.resolve(); const n = k++;
-    return (S.photoCache[ids[n]] ? Promise.resolve(null) : cdnImg(ids[n], 640)).then(function(im){
+    return (S.photoCache[ids[n]] || n >= NI ? Promise.resolve(null) : cdnImg(ids[n], 640)).then(function(im){
       return im || photoData(ids[n]).then(function(d){ return d ? loadImg(d) : null; });
     }).then(function(im){ out[n] = im; return worker(); }); }
   Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]).then(function(){
     const W = 1080, P = 48, COLS = 3, GAP = 18, CW = (W - P*2 - GAP*(COLS-1)) / COLS, PH = CW * 0.75, CH = PH + 92;
     const SERIF = '"Noto Serif SC","Songti SC","STSong",serif', SANS = '"Noto Sans SC","PingFang SC","Microsoft YaHei",Roboto,sans-serif', MONO = 'ui-monospace,Menlo,Consolas,monospace';
     const c = document.createElement('canvas'), g = c.getContext('2d');
+    function cover(im, x, y, w, h){ if (!im) return; const sc = Math.max(w / im.width, h / im.height), sw = w / sc, sh = h / sc; g.drawImage(im, (im.width-sw)/2, (im.height-sh)/2, sw, sh, x, y, w, h); }
+    function dpRow(gi, x0, y0, cols, w, h, gap, r){
+      R.groups[gi].pics.forEach(function(id, j){
+        const x = x0 + (j % cols)*(w+gap), yy = y0 + Math.floor(j / cols)*(h+gap);
+        g.save(); rr(x, yy, w, h, r); g.clip(); g.fillStyle = '#1b1b1b'; g.fillRect(x, yy, w, h); cover(dpImg(gi, j), x, yy, w, h); g.restore();
+      });
+    }
     function wrap(txt, maxW){ const lines = []; let cur = ''; Array.from(txt).forEach(function(ch){ if (g.measureText(cur+ch).width > maxW && cur) { lines.push(cur); cur = ch; } else cur += ch; }); if (cur) lines.push(cur); return lines; }
     function fit(txt, maxW){ if (g.measureText(txt).width <= maxW) return txt; let s2 = txt; while (s2 && g.measureText(s2+'…').width > maxW) s2 = s2.slice(0,-1); return s2+'…'; }
     // Brief picture: numbers, one line per record, small photos, to-dos (short enough to send as is)
@@ -999,7 +1079,8 @@ function makeReportPng(btn){
       g.font = '30px '+SANS;
       const lines = wrap(R.typeLine, W-P*2).concat(R.matLine ? wrap(R.matLine, W-P*2) : [], R.placeLine ? wrap('存放：'+R.placeLine, W-P*2) : []);
       const trows = Math.ceil(R.items.length / TC);
-      const H = 230 + 170 + lines.length*46 + 30 + 70 + R.groups.length*RH + 20 + 70 + trows*(TS+TG) + 50 + 80;
+      const dpH = R.groups.reduce(function(a, gr){ return a + (gr.pics.length ? TS + 16 : 0); }, 0);
+      const H = 230 + 170 + lines.length*46 + 30 + 70 + R.groups.length*RH + dpH + 20 + 70 + trows*(TS+TG) + 50 + 80;
       c.width = W; c.height = H;
       g.fillStyle = '#faf6ee'; g.fillRect(0, 0, W, H);
       g.fillStyle = '#0f1a30'; g.fillRect(0, 0, W, 200);
@@ -1014,13 +1095,14 @@ function makeReportPng(btn){
       lines.forEach(function(l){ y += 40; g.fillText(l, P, y); y += 6; });
       y += 30;
       g.fillStyle = '#9a7424'; g.font = 'bold 30px '+SANS; y += 46; g.fillText(R.from===R.to ? '今日供养' : '这段时间的供养', P, y); y += 24;
-      R.groups.forEach(function(gr){
+      R.groups.forEach(function(gr, gi){
         g.strokeStyle = '#e4d9c3'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, y); g.lineTo(W-P, y); g.stroke();
         const right = gr.items.length+' 件';
         g.font = '30px '+SANS; const rw = g.measureText(right).width;
         g.fillStyle = '#2a2420'; g.fillText(fit(gr.name, W-P*2-rw-30), P, y+44);
         g.fillStyle = '#6d6252'; g.fillText(right, W-P-rw, y+44);
         y += RH;
+        if (gr.pics.length) { dpRow(gi, P, y, TC, TS, TS, TG, 8); y += TS + 16; }
       });
       y += 20;
       g.fillStyle = '#9a7424'; g.font = 'bold 30px '+SANS; y += 46; g.fillText('照片一览', P, y); y += 24;
@@ -1042,7 +1124,9 @@ function makeReportPng(btn){
     g.font = '30px '+SANS;
     const typeLines = wrap(R.typeLine, W-P*2), placeLines = R.placeLine ? wrap('存放：'+R.placeLine, W-P*2) : [];
     let H = 230 + 170 + (typeLines.length + placeLines.length) * 46 + 30;
-    R.groups.forEach(function(gr){ H += 130 + Math.ceil(gr.items.length / COLS) * (CH + GAP); });
+    function dpCols(){ return MAX_RP_DONOR_PICS; }   // one row, side by side
+    function dpW(gr){ const n = dpCols(gr); return (W - P*2 - 12*(n-1)) / n; }
+    R.groups.forEach(function(gr){ H += 130 + Math.ceil(gr.items.length / COLS) * (CH + GAP); if (gr.pics.length) H += 60 + Math.ceil(gr.pics.length / dpCols(gr)) * (dpW(gr) + 12); });
     H += 90;
     c.width = W; c.height = H;
     g.fillStyle = '#faf6ee'; g.fillRect(0, 0, W, H);
@@ -1060,7 +1144,7 @@ function makeReportPng(btn){
     typeLines.concat(placeLines).forEach(function(l){ y += 40; g.fillText(l, P, y); y += 6; });
     y += 30;
     // donors
-    R.groups.forEach(function(gr){
+    R.groups.forEach(function(gr, gi){
       g.strokeStyle = '#e4d9c3'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, y); g.lineTo(W-P, y); g.stroke();
       y += 56; g.fillStyle = '#2a2420'; g.font = 'bold 40px '+SANS; g.fillText(fit(gr.name, W-P*2-260), P, y);
       if (gr.status[0] !== 'bad') {
@@ -1069,6 +1153,12 @@ function makeReportPng(btn){
       }
       y += 46; g.fillStyle = '#6d6252'; g.font = '28px '+SANS; g.fillText(fit(gr.meta, W-P*2), P, y);
       y += 28;
+      if (gr.pics.length) {
+        const dc = dpCols(gr), dw = (W - P*2 - 12*(dc-1)) / dc, dh = dw;
+        g.fillStyle = '#9a7424'; g.font = 'bold 28px '+SANS; g.fillText('供养者', P, y+28);
+        dpRow(gi, P, y + 44, dc, dw, dh, 12, 10);
+        y += 60 + Math.ceil(gr.pics.length / dc) * (dh + 12);
+      }
       gr.items.forEach(function(it, i){
         const col = i % COLS, x = P + col*(CW+GAP); if (col===0 && i) y += CH + GAP;
         rr(x, y, CW, CH, 14, '#ffffff', '#e4d9c3');
@@ -1854,6 +1944,8 @@ const VIEWS = {
         '<button class="btn2" style="flex:1;padding:12px" data-a="rpText"'+(R.dons.length?'':' disabled')+'>💬 '+t('复制文字','Copy text')+'</button></div>'+
       '<div class="rp-seg noprint" role="group" aria-label="'+t('报告长短','Report length')+'"><button data-a="rpMode" data-v="brief" class="'+(S.rpMode!=='full'?'on':'')+'" aria-pressed="'+(S.rpMode!=='full')+'">'+t('简要','Brief')+'</button><button data-a="rpMode" data-v="full" class="'+(S.rpMode==='full'?'on':'')+'" aria-pressed="'+(S.rpMode==='full')+'">'+t('完整（附照片）','Full (with photos)')+'</button></div>'+
       '<button class="rp-sw noprint" role="switch" aria-checked="'+!!S.rpNames+'" data-a="rpNames"><span>'+t('显示供养人名字','Show donor names')+'</span><span class="kn" aria-hidden="true"></span></button>'+
+      '<button class="rp-sw noprint" role="switch" aria-checked="'+!!S.rpPics+'" data-a="rpPics"><span>'+t('放供养者照片','Show photos of donors')+'</span><span class="kn" aria-hidden="true"></span></button>'+
+      (S.rpPics ? '<p class="sub noprint" style="margin:6px 16px 0">'+t('每份供养最多 '+MAX_RP_DONOR_PICS+' 张；不具名的不放。','Up to '+MAX_RP_DONOR_PICS+' per record; none for anonymous donors.')+'</p>' : '')+
       (S.rpPng ? '<div class="pad noprint" style="padding-bottom:0"><div class="note" style="white-space:normal">'+t('图片做好了。按「分享」直接发到 WhatsApp／Telegram，或长按图片保存。','The picture is ready. Tap "Share" to send it to WhatsApp / Telegram, or long-press it to save.')+'</div>'+
         '<button class="btn gold" style="margin-bottom:10px" data-a="rpShare">📤 '+t('分享图片','Share picture')+'</button><img class="rp-img" src="'+S.rpPng+'" alt=""></div>' : '');
     if (!R.dons.length) return h + '<div class="empty">'+t('这天没有供养记录。','No records on this day.')+'</div>';
@@ -1862,7 +1954,8 @@ const VIEWS = {
         '<div class="rp-nums"><div><b>'+R.dons.length+'</b>'+t('份供养','records')+'</div><div><b>'+R.items.length+'</b>'+t('件供品','items')+'</div><div><b>'+R.handed+'</b>'+t('已交僧团','with the Sangha')+'</div></div>'+
         '<p class="rp-types">'+esc(R.typeLine)+'</p>'+(R.matLine ? '<p class="rp-types">'+esc(R.matLine)+'</p>' : '')+(R.placeLine ? '<p class="rp-types">'+t('存放：','Kept at: ')+esc(R.placeLine)+'</p>' : '')+
         '<div class="rp-sub">'+(one ? t('今日供养','Today\'s records') : t('这段时间的供养','Records'))+'</div>'+
-        R.groups.map(function(g){ return '<div class="rp-row"><span>'+esc(g.name)+'</span><span>'+t(g.items.length+' 件', g.items.length+' item'+(g.items.length>1?'s':''))+'</span></div>'; }).join('')+
+        R.groups.map(function(g){ return '<div class="rp-row"><span>'+esc(g.name)+'</span><span>'+t(g.items.length+' 件', g.items.length+' item'+(g.items.length>1?'s':''))+'</span></div>'+
+          (g.pics.length ? '<div class="rp-dp sm">'+g.pics.map(function(id){ return photoTag(id, 200, ''); }).join('')+'</div>' : ''); }).join('')+
         '<div class="rp-sub">'+t('照片一览','Photos at a glance')+'</div><div class="rp-th">'+R.items.map(function(i){ return photoTag(i.photos[0], 200, 'th'); }).join('')+'</div>'+
         '<p class="rp-more">'+t('共 '+R.items.length+' 件 · 完整照片见「完整」版', R.items.length+' items · see "Full" for the photos')+'</p>';
       return h + '</div><div style="height:16px"></div>';
@@ -1871,7 +1964,9 @@ const VIEWS = {
       '<div class="rp-nums"><div><b>'+R.dons.length+'</b>'+t('份供养','records')+'</div><div><b>'+R.items.length+'</b>'+t('件供品','items')+'</div><div><b>'+R.handed+'</b>'+t('已交僧团','with the Sangha')+'</div></div>'+
       '<p class="rp-types">'+esc(R.typeLine)+'</p>'+(R.placeLine ? '<p class="rp-types">'+t('存放：','Kept at: ')+esc(R.placeLine)+'</p>' : '');
     R.groups.forEach(function(g){
-      h += '<div class="rp-don"><div class="h"><b>'+esc(g.name)+'</b>'+g.badge+'</div><p class="m">'+esc(g.meta)+'</p><div class="rp-grid">'+
+      h += '<div class="rp-don"><div class="h"><b>'+esc(g.name)+'</b>'+g.badge+'</div><p class="m">'+esc(g.meta)+'</p>'+
+        (g.pics.length ? '<p class="rp-dl">'+t('供养者','Donor')+'</p><div class="rp-dp">'+g.pics.map(function(id){ return photoTag(id, 600, ''); }).join('')+'</div>' : '')+
+        '<div class="rp-grid">'+
         g.items.map(function(i){ return '<div class="rp-it">'+photoTag(i.photos[0], 400, 'p')+'<div class="t"><div class="r">'+esc(i.ref)+'</div><div class="n">'+esc(i.name)+(i.weight ? ' · '+esc(i.weight)+' g' : '')+'</div></div></div>'; }).join('')+'</div></div>';
     });
     return h + '</div><div style="height:16px"></div>';
@@ -2185,7 +2280,7 @@ const VIEWS = {
         [t('登记','Recorded by'), esc(d.createdBy)+(d.createdAt?' · '+esc(d.createdAt):'')],
         [t('总估价','Total value'), d.hidden ? hiddenTag() : esc(money(total))]
       ])+
-      (d.notes?'<p class="pnote">'+esc(d.notes)+'</p>':'');
+      (d.notes?'<p class="pnote">'+esc(d.notes)+'</p>':'')+donorPicsHtml(d);
     if (d.formPhotos && d.formPhotos.length) h += '<p class="lbl">'+t('签好的表格','Signed form')+'</p><div class="tiles">'+d.formPhotos.map(function(id, k){ return '<div class="tilew" data-a="viewTile" data-ids="'+esc(JSON.stringify(d.formPhotos))+'" data-i="'+k+'" style="cursor:zoom-in">'+photoTag(id, 400, 'tile')+'</div>'; }).join('')+'</div>';
     if (missingPhoto(d) && (d.mine || isLead())) h += '<button class="shoot" data-a="openFinish" data-id="'+esc(d.id)+'">'+icon('pen',22)+' '+t('最后一步：签名','Last step: signing')+'<small>'+t('在手机上签名，或拍下签好的表格','Sign on the phone, or photograph the signed form')+'</small></button>';
     if (d.signed && (d.mine || isLead()) && canPrint(d)) h += '<button class="btn2" style="width:100%;margin-bottom:8px" data-a="openFinish" data-id="'+esc(d.id)+'">'+icon('print',20)+t('打印存执／存档','Print copies')+'</button>';
@@ -4160,9 +4255,13 @@ document.addEventListener('click', function(e){
     case 'openPlace': if (placeById(id)) go('place', {id:id}); break;
     case 'openDonation': if (donById(id)) go('donation', {id:id}); break;
     case 'openStats': if (isLead()) go('stats'); break;
-    case 'openReport': if (isLead()) { S.rpFrom = S.rpTo = todayIso(); S.rpPng = ''; S.rpMode = 'brief'; S.rpNames = false; go('report', {}); } break;
+    case 'openReport': if (isLead()) { S.rpFrom = S.rpTo = todayIso(); S.rpPng = ''; S.rpMode = 'brief'; S.rpNames = false; S.rpPics = false; go('report', {}); } break;
     case 'rpMode': S.rpMode = el.getAttribute('data-v') === 'full' ? 'full' : 'brief'; S.rpPng = ''; render(); break;
     case 'rpNames': S.rpNames = !S.rpNames; S.rpPng = ''; render(); break;
+    case 'rpPics': S.rpPics = !S.rpPics; S.rpPng = ''; render(); break;
+    case 'addDonorPic': openDonorPicAdd(el.getAttribute('data-id')); break;
+    case 'rmDonorPic': askRmDonorPic(el.getAttribute('data-id'), el.getAttribute('data-p')); break;
+    case 'rmDonorPicGo': rmDonorPic(el.getAttribute('data-id'), el.getAttribute('data-p')); break;
     case 'rpDay': { const k = el.getAttribute('data-v'), tdy = todayIso();
       if (k==='today') S.rpFrom = S.rpTo = tdy;
       else if (k==='prev' || k==='next') { const d0 = Date.parse(S.rpFrom+'T00:00:00Z') + (k==='prev' ? -1 : 1) * 86400000; S.rpFrom = S.rpTo = new Date(d0).toISOString().slice(0,10); }
@@ -4329,6 +4428,7 @@ document.addEventListener('change', function(e){
   if (tg.id==='docIn' || tg.id==='docFileIn') return onDocPicked(e);
   if (tg.id==='formCamIn' || tg.id==='formGalIn') return onFormShot(e);
   if (tg.id==='retCamIn' || tg.id==='retGalIn') return onRetShot(e);
+  if (tg.id==='donorCamIn' || tg.id==='donorGalIn') return onDonorPicked(e);
   if (tg.id==='stuLater' && S.form) {
     S.form.studentIdLater = tg.checked; if (tg.checked) S.form.studentId = '';
     $('#stuBox').innerHTML = stuBoxHtml(S.form); showFormErr(''); return;
