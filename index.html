@@ -78,6 +78,7 @@
   .sstep .sn{flex:none;width:30px;height:30px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
   .sstep.done .sn{background:#9CC2B1}.sstep b{display:block;font-size:17px}.sstep .sb{display:block;font-size:16px;color:var(--muted);margin:2px 0 8px;word-break:break-all}
   .sstep .btn{margin:0;width:100%}.btn-soft{opacity:.75}
+  .sstep .snum{display:inline-block;background:var(--sand,#F3EADA);border-radius:8px;padding:1px 8px;margin-top:4px;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--ink,#0F1A30);word-break:normal}
   .duec{background:#FFF6DD;border:1.5px solid #E2C77A;border-radius:14px;padding:12px 14px;margin-bottom:12px}
   .duec>b{display:block;font-size:17px;margin-bottom:6px}
   .duer{display:flex;justify-content:space-between;align-items:center;width:100%;background:#fff;border:1px solid #E2C77A;border-radius:10px;padding:10px 12px;margin-top:6px;font:inherit;font-size:16px;color:inherit;cursor:pointer;text-align:left}
@@ -2729,7 +2730,7 @@ function pdfDonor(){
                 (name ? 'Dear ' + name + ', ' : '') + 'attached is your ' + what + ' (PDF) for your records. Thank you!\n— BW Monastery');
   const digits = String(phone).replace(/\D/g, '');
   const wa = digits ? 'https://wa.me/' + (digits.length === 8 ? '65' + digits : digits) + '?text=' + encodeURIComponent(msg) : '';
-  return { name: name, hi: hi, msg: msg, wa: wa };
+  return { name: name, hi: hi, msg: msg, wa: wa, num: digits ? (digits.length === 8 ? '+65 ' + prettyPhone(digits) : digits.length === 10 && digits.indexOf('65') === 0 ? '+65 ' + prettyPhone(digits) : '+' + digits) : '' };
 }
 function pdfFile(){ return S.pdf ? new File([S.pdf.blob], S.pdf.name, {type:'application/pdf'}) : null; }
 function canSharePdf(){ const f = pdfFile(); return !!(f && navigator.canShare && navigator.canShare({files:[f]})); }
@@ -2801,9 +2802,21 @@ function showSendSteps(){
   const st = S.sendSt = S.sendSt && S.sendSt.id === d.id ? S.sendSt : { id: d.id, saved: false, opened: false, shared: false };
   const step = function(n, done, title, body){ return '<div class="sstep'+(done?' done':'')+'"><span class="sn">'+(done?'✓':n)+'</span><div><b>'+title+'</b>'+body+'</div></div>'; };
   let h = '<p class="h2">'+t('发给供养者','Send to the donor')+'</p><p class="sub" style="margin:0 0 12px">'+esc(D.hi || donName(d))+(d.pdfSent ? ' · ✓ '+t('之前已发过 ','sent before ')+esc(d.pdfSent) : '')+'</p>';
-  if (share) {
+  if (share && D.wa) {
+    // A phone: the greeting goes first, through a link that opens this exact number (no need to save the contact).
+    // That makes the donor the newest chat, so the PDF shared next has them at the top of the list to pick.
+    h += step(1, st.opened, st.opened ? t('问候语发了','Greeting sent') : t('先发问候语','Send the greeting first'),
+      '<span class="sb">'+(st.opened ? '' : t('问候语已经写好，按一下就开到这个号码：','The greeting is written. One tap opens this number:')+'<br>')+'<span class="snum">'+esc(D.num)+'</span></span>'+
+      '<a class="btn'+(st.opened?' btn-soft':'')+'" style="display:block;text-align:center;text-decoration:none" href="'+esc(D.wa)+'" target="_blank" rel="noopener" data-a="sendOpened">💬 '+(st.opened ? t('再打开一次','Open it again') : t('打开 '+(D.name||'供养者')+' 的 WhatsApp','Open '+(D.name||'the donor')+'\'s WhatsApp'))+'</a>'+
+      (st.opened ? '' : '<span class="sb" style="margin:8px 0 0">'+t('在 WhatsApp 按发送，再回到这里。','Tap send in WhatsApp, then come back here.')+'</span>'));
+    h += step(2, st.shared, t('再发 PDF','Then send the PDF'),
+      '<span class="sb">'+t('选 WhatsApp，再选最上面的对话：','Pick WhatsApp, then the chat at the top:')+'<br><span class="snum">'+esc((D.name ? D.name+' · ' : '')+D.num)+'</span></span>'+
+      '<button class="btn'+(st.opened?'':' btn-soft')+'" data-a="pdfShareOnly">📤 '+t('发 PDF','Send the PDF')+'</button>'+
+      '<button class="link" style="margin-top:8px;text-align:left" data-a="pdfSaveAttach">'+t('找不到这个对话？改用「存 PDF，再按 📎」','Can\'t see that chat? Save the PDF and attach it with 📎 instead')+'</button>'+
+      (st.saved ? '<span class="sb" style="margin:6px 0 0">'+t('PDF 已存。回到 WhatsApp 的对话，按 📎 →「文件」，选 ','PDF saved. Back in the WhatsApp chat, tap 📎 → Document and pick ')+esc(P.name)+'</span>' : ''));
+  } else if (share) {
     h += step(1, st.shared, t('一次发出问候和 PDF','Send the greeting and PDF together'),
-      '<span class="sb">'+t('选 WhatsApp，再选供养者。','Pick WhatsApp, then the donor.')+'</span><button class="btn" data-a="pdfShareDonor">📤 '+t('发给供养者','Send to the donor')+'</button>');
+      '<span class="sb">'+t('这份记录没有供养者电话。选 WhatsApp，再找到对方。','No donor phone on this record. Pick WhatsApp, then find them.')+'</span><button class="btn" data-a="pdfShareDonor">📤 '+t('发给供养者','Send to the donor')+'</button>');
   } else {
     h += step(1, st.saved, t('先存 PDF','Save the PDF first'),
       '<span class="sb">'+esc(P.name)+'</span>'+(st.saved ? '' : '<button class="btn" data-a="pdfSaveStep">⬇ '+t('存到这台设备','Save to this device')+'</button>'));
@@ -2812,7 +2825,7 @@ function showSendSteps(){
                               : t('这份记录没有供养者电话。请在 WhatsApp 找到对方，按 📎 →「文件」，选刚存的 PDF。','No donor phone on this record. Find them in WhatsApp, tap 📎 → Document and pick the PDF you saved.'))+'</span>'+
       (D.wa ? '<a class="btn'+(st.saved?'':' btn-soft')+'" style="display:block;text-align:center;text-decoration:none" href="'+esc(D.wa)+'" target="_blank" rel="noopener" data-a="sendOpened">💬 '+t('打开 '+(D.name||'供养者')+' 的 WhatsApp','Open '+(D.name||'the donor')+'\'s WhatsApp')+'</a>' : ''));
   }
-  h += step(share ? 2 : 3, false, t('两样都发了？','Both sent?'),
+  h += step(share && !D.wa ? 2 : 3, false, t('两样都发了？','Both sent?'),
     '<button class="btn2" style="width:100%" data-a="pdfSentMark">✓ '+t('问候和 PDF 都发了','Greeting and PDF both sent')+'</button>'+
     '<button class="link" style="margin-top:8px" data-a="pdfSkipMark">'+t('不用发（已经给了纸本／没有 WhatsApp）','Not needed (paper copy given / no WhatsApp)')+'</button>');
   h += '<button class="btn-out" style="margin-top:12px" data-a="mClose">'+t('等一下再发','Later')+'</button>'+
@@ -4062,6 +4075,8 @@ document.addEventListener('click', function(e){
     case 'pdfShare': sharePdf(); break;
     case 'pdfShareDonor': { const D = pdfDonor(); sharePdf(D ? D.msg : ''); if (S.sendSt) { S.sendSt.shared = true; setTimeout(showSendSteps, 300); } break; }
     case 'pdfSaveStep': savePdf(); if (S.sendSt) { S.sendSt.saved = true; showSendSteps(); } break;
+    case 'pdfShareOnly': sharePdf(''); if (S.sendSt) { S.sendSt.shared = true; setTimeout(showSendSteps, 300); } break;   // the greeting already went out in step 1
+    case 'pdfSaveAttach': savePdf(); if (S.sendSt) { S.sendSt.saved = true; showSendSteps(); } break;
     case 'sendOpened': if (S.sendSt) { S.sendSt.opened = true; setTimeout(showSendSteps, 300); } break;
     case 'pdfSentMark': markSent(false); break;
     case 'pdfSkipMark': markSent(true); break;
