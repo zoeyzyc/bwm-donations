@@ -348,6 +348,12 @@
   .rp-sw .kn{flex:none;width:48px;height:28px;border-radius:14px;background:#cfc6b4;position:relative;transition:background .15s}
   .rp-sw .kn::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
   .rp-sw[aria-checked="true"] .kn{background:var(--green)}.rp-sw[aria-checked="true"] .kn::after{left:23px}
+  .rp-sw.setsw{width:100%;margin:0 0 4px;line-height:1.5}.rp-sw.setsw b{font-size:17px}
+  .rtlink{display:block;margin:-6px 0 16px;font-size:16px;font-weight:700;color:var(--warn);text-align:left}
+  .rtnew{background:var(--green-bg);border-radius:12px;padding:10px 12px;margin:12px 0;font-size:16px;color:var(--green)}
+  .rtnew b{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:19px;word-break:break-all}.rtnew.off{background:var(--cream);color:var(--muted)}
+  .rtfx{margin:0 0 4px;padding:0;list-style:none;text-align:left}.rtfx li{position:relative;padding:0 0 6px 22px;font-size:16px;line-height:1.5}
+  .rtfx li::before{content:'·';position:absolute;left:8px;font-weight:700}.rtfx li.w{color:#8A3B12}.rtfx li.w::before{content:'!';color:#B4541A}
   .rp-sub{font-weight:700;color:#9a7424;margin:14px 0 6px}
   .rp-row{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:8px 0}.rp-row span:last-child{color:var(--muted);white-space:nowrap}
   .rp-th{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
@@ -663,6 +669,9 @@ function errMsg(e){
     PHOTO_INVALID:['照片读不到，请换一张。','Couldn\'t read that photo. Try another.'],
     PHOTO_TOO_BIG:['照片太大，请换一张。','That photo is too large. Try another.'],
     ITEM_RETURNED:['这件供品已退还，不能再修改。','This item was returned and can\'t be changed.'],
+    REF_CHANGED:['这件刚被别人改过编号。已经更新，请再看一次。','Someone just changed this piece\'s number. It has been updated; please look again.'],
+    SAME_CODE:['类型和材质都没变。','The type and material are the same as before.'],
+    SETTING_INVALID:['这个设置不存在。','That setting doesn\'t exist.'],
     RETURN_TO_REQUIRED:['请填写退还给谁。','Please fill in who it goes back to.'],
     RETURN_REASON_REQUIRED:['请填写退还原因。','Please give the reason for the return.'],
     RETURN_APPROVER_REQUIRED:['请选择批准的管理员。','Please choose the admin who approved it.'],
@@ -790,7 +799,8 @@ function refPreview(f){
   if (!d || !f.typeCode || !f.matCode) return '';
   const prefix = f.typeCode+'/'+f.matCode+'/'+d.dateIso.slice(2,4)+d.dateIso.slice(5,7)+'-';
   let max = 0;
-  S.items.forEach(function(i){ if (String(i.ref).indexOf(prefix)===0){ const n=parseInt(i.ref.slice(prefix.length),10); if (n>max) max=n; } });
+  // A piece's earlier numbers count too (type corrected): a number is never given out twice
+  S.items.concat(S.retItems||[]).forEach(function(i){ [String(i.ref)].concat(i.oldRefs||[]).forEach(function(r){ if (r.indexOf(prefix)===0){ const n=parseInt(r.slice(prefix.length),10); if (n>max) max=n; } }); });
   const n = max + 1;
   return prefix + (n < 1000 ? ('00'+n).slice(-3) : String(n));
 }
@@ -1331,8 +1341,9 @@ function applyData(d){
   S.returns = d.returns || []; S.places = (d.places||[]).sort(byPlace);
   S.donations = (d.donations||[]).sort(byDonDate); S.codes = d.codes || []; S.team = d.team || [];
   S.receivers = d.receivers || S.receivers || [];
+  S.settings = d.settings || S.settings || {};
 }
-function saveCache(){ LS.set('inv_data', JSON.stringify({user:S.user, items:S.items.concat(S.retItems||[]), returns:S.returns||[], places:S.places, donations:S.donations, codes:S.codes, team:S.team, receivers:S.receivers})); }
+function saveCache(){ LS.set('inv_data', JSON.stringify({user:S.user, items:S.items.concat(S.retItems||[]), returns:S.returns||[], places:S.places, donations:S.donations, codes:S.codes, team:S.team, receivers:S.receivers, settings:S.settings||{}})); }
 function refresh(showToast){
   // From the menu (刷新资料): ask for a fresh read of the Sheet, not the ready copy
   return (showToast ? api('getData', S.token, {fresh:true}) : api('getData', S.token)).then(function(d){
@@ -2111,13 +2122,14 @@ const VIEWS = {
              '<br><button class="link" data-a="openReturn" data-id="'+esc(ret.id)+'">'+t('查看退还单','Open the return')+' ›</button></div>' : '')+
       facts([
         [t('类型','Type'), esc(codeName('Type', it.type))+' · '+esc(it.type)],
-        [t('材质','Material'), esc(codeName('Material', it.material))+' · '+esc(it.material)],
+        [t('材质','Material'), esc(codeName('Material', it.material))+' · '+esc(it.material)]
+      ].concat((it.oldRefs||[]).length ? [[t('旧编号','Earlier no.'), '<span class="mono">'+esc(it.oldRefs.join(', '))+'</span>']] : []).concat([
         [t('估价','Est. value'), it.hidden ? hiddenTag() : esc(money(it.value))],
         [t('重量','Weight'), it.weight!=='' && it.weight!=null ? esc(it.weight)+' '+t('克','g') : '—'],
         [t('供养牌','Tag'), it.tagPrinted ? (it.tagMode==='Write' ? t('已手写 · ','Handwritten · ') : t('已印 · ','Printed · '))+esc(it.tagPrinted) : '<span style="color:var(--warn)">'+t('还没做','Not done yet')+'</span>'],
         [t('购买单据','Receipt'), esc(ynText(it.receipt))],
         [t('证书','Certificate'), esc(ynText(it.certificate))]
-      ])+
+      ]))+
       (isLead() && ((it.receiptPhotos||[]).length || (it.certPhotos||[]).length) ?
         '<p class="lbl">'+t('单据与证书','Receipt & certificate')+' '+icon('lock',16)+'</p><div class="docs" style="margin:0 0 16px">'+
         (it.receiptPhotos||[]).map(function(id){ return docTile(it, id, t('单据','Receipt')); }).join('')+
@@ -2465,6 +2477,9 @@ const VIEWS = {
         '<div class="acts"><button class="btn-sm" data-a="member" data-p="'+esc(m.phone)+'" data-s="active">'+t('批准','Approve')+'</button>'+
         '<button class="btn-sm out" data-a="member" data-p="'+esc(m.phone)+'" data-s="off">'+t('拒绝','Decline')+'</button></div></div>';
     }).join('') : '<p class="sub" style="margin-bottom:12px">'+t('没有人在等。新义工用手机号码注册后，会出现在这里。','No one waiting. New volunteers show up here after they sign up with their number.')+'</p>';
+    if (isLead()) h += '<div class="sec" style="margin-top:14px">'+t('设置','Settings')+'</div>'+
+      '<button class="rp-sw setsw" role="switch" aria-checked="'+!!(S.settings||{}).collectorRetype+'" data-a="toggleSetting" data-k="collectorRetype"><span><b>'+t('收集义工也可以改类型／编号','Collectors can change type / number')+'</b><br><span class="sub">'+
+        t('只限他们今天登记、还没签名的供品。负责人和管理员一直都可以。','Only on pieces they entered today, before signing. Leads and admins always can.')+'</span></span><span class="kn" aria-hidden="true"></span></button>';
     h += '<div class="sec" style="margin-top:14px">'+t('成员','Members')+'</div></div>';
     h += act.concat(off).map(function(m){
       const fixed = m.phone===mineP || (m.role==='admin' && !(isAdmin() && m.hasPin));
@@ -2889,7 +2904,7 @@ function filterItems(fl, skip, q){
     }
     if (!q) return true;
     const d = donById(it.donationId), p = placeById(it.placeId);
-    return [it.ref, it.name, it.notes, codeName('Type',it.type), codeName('Material',it.material), placeLabel(p), it.holder,
+    return [it.ref, (it.oldRefs||[]).join(' '), it.name, it.notes, codeName('Type',it.type), codeName('Material',it.material), placeLabel(p), it.holder,
             d && d.donor].join(' ').toLowerCase().indexOf(q) >= 0;
   });
 }
@@ -2929,7 +2944,7 @@ function renderDonList(){
   let list = S.donFilter==='miss' ? S.donations.filter(missingPhoto) : S.donFilter==='stu' ? S.donations.filter(stuMissing) : S.donations;
   if (q) list = list.filter(function(d){
     const its = piecesOf(d.id);
-    return [d.nameHidden ? '' : d.donor, d.receivedBy, d.createdBy, d.witness, d.studentId, d.date].concat(its.map(function(i){ return i.ref+' '+i.name; })).join(' ').toLowerCase().indexOf(q) >= 0;
+    return [d.nameHidden ? '' : d.donor, d.receivedBy, d.createdBy, d.witness, d.studentId, d.date].concat(its.map(function(i){ return i.ref+' '+(i.oldRefs||[]).join(' ')+' '+i.name; })).join(' ').toLowerCase().indexOf(q) >= 0;
   });
   if (!list.length) { box.innerHTML = '<div class="empty">'+t('找不到','No matching records')+'</div>'; return; }
   list = list.slice().sort(function(a, b){ return (b.dateIso||'').localeCompare(a.dateIso||''); });
@@ -3024,8 +3039,10 @@ function renderPhotos(){
 function renderCodeBox(){
   const box = $('#codeBox'); const f = S.form; if (!box || !f) return;
   if (f.id) {
+    const it = itemById(f.id);
     box.innerHTML = '<div class="refbox"><span class="mono">'+esc(f.ref)+'</span>'+
-      esc(codeName('Type', f.typeCode))+' · '+esc(codeName('Material', f.matCode))+'<br>'+t('物件编号不会改变。','The ref. no. never changes.')+'</div>';
+      esc(codeName('Type', f.typeCode))+' · '+esc(codeName('Material', f.matCode))+'<br>'+t('物件编号不会改变。','The ref. no. never changes.')+'</div>'+
+      (it && canRetype(it) ? '<button type="button" class="link rtlink" data-a="openRetype" data-id="'+esc(f.id)+'">'+t('类型或材质选错了？改编号','Wrong type or material? Change the number')+' ›</button>' : '');
     return;
   }
   let h = '<div class="two">';
@@ -3680,6 +3697,98 @@ function loadSigs(d){
     if (S.view==='printForm' && S.params.id===d.id) render();
   }).catch(function(err){ delete S.sigLoading[d.id]; toast(errMsg(err), true); });
 }
+/* ───────── Correcting a piece's type or material (the number changes with it) ───────── */
+function canRetype(it){
+  if (!it || it.returned || !S.user) return false;
+  if (isLead()) return true;
+  if (!(S.settings||{}).collectorRetype) return false;
+  return !!it.editable && !(donById(it.donationId)||{}).signed;
+}
+function retypeRef(R){
+  const it = itemById(R.id); if (!it) return '';
+  if (R.type === it.type && R.mat === it.material) return '';
+  return refPreview({ donationId: it.donationId, typeCode: R.type, matCode: R.mat });
+}
+// What already carries the old number: what to fix on paper, and what the app resets
+function fxText(f){
+  switch (f.k) {
+    case 'tagPrint': return [t('供养牌已经印了（'+f.at+'）：要用新编号重印，旧牌不要用','The tag was printed ('+f.at+'): print it again with the new number; don\'t use the old one'), 1];
+    case 'tagWrite': return [t('供养牌是手写的（'+f.at+'）：牌上的「流水编号」要改成新编号','The tag was handwritten ('+f.at+'): change the 流水编号 on it to the new number'), 1];
+    case 'hung':     return [t('牌已经挂上（'+(f.by?f.by+' · ':'')+f.at+'）：换上新编号的牌','The tag is already on the piece ('+(f.by?f.by+' · ':'')+f.at+'): swap it for one with the new number'), 1];
+    case 'handed':   return [t('已交给 '+f.to+(f.at?'（'+f.at+'）':'')+'：请告诉对方编号改了','Handed to '+f.to+(f.at?' ('+f.at+')':'')+': let them know the number changed'), 1];
+    case 'formWrite':return [t('手写表格的「Item Ref. No.」栏写的是旧编号：在纸上划掉，写上新编号','The handwritten form\'s "Item Ref. No." column has the old number: cross it out and write the new one'), 1];
+    case 'formPrint':return [t('签了名的纸本表格上印的是旧编号：在纸上划掉，写上新编号','The signed paper form has the old number printed: cross it out and write the new one'), 1];
+    case 'signedPhone': return [t('供养者在手机签名时看到的是旧编号；之后的表格和 PDF 都是新编号','The donor saw the old number when signing on the phone; the form and PDF from now on show the new one'), 0];
+    case 'copies':   return [t('已经印出来的纸本（存执／存档）是旧编号','Paper copies already printed (donor / monastery) have the old number'), 1];
+    case 'pdfSent':  return [t('PDF 已经发给供养者（'+f.at+'）：会回到「还没发 PDF」，请重发','The PDF was sent to the donor ('+f.at+'): it goes back on the "not sent" reminder; please send it again'), 1];
+    case 'paper':    return [t('供养者拿到的纸本是旧编号（'+f.at+'）：会回到「还没发 PDF」，请补发 PDF','The donor\'s paper copy has the old number ('+f.at+'): it goes back on the reminder; please send the PDF'), 1];
+  }
+  return ['', 0];
+}
+function openRetype(id){
+  const it = itemById(id); if (!it) return;
+  S.rt = { id: id, ref: it.ref, type: it.type, mat: it.material, fx: null, fxErr: '' };
+  showRetype();
+  api('changeItemCode', S.token, id, '', '', '', true).then(function(out){
+    if (!S.rt || S.rt.id !== id) return;
+    S.rt.fx = (out && out.effects) || []; showRetype();
+  }).catch(function(err){
+    if (!S.rt || S.rt.id !== id) return;
+    S.rt.fxErr = errMsg(err); showRetype();
+  });
+}
+function codeOptions(kind, cur){
+  return codesOf(kind).slice().sort(function(a,b){ return bi(a.name).localeCompare(bi(b.name), LANG==='en'?'en':'zh'); })
+    .map(function(c){ return '<option value="'+esc(c.code)+'"'+(cur===c.code?' selected':'')+'>'+esc(bi(c.name))+' · '+esc(c.code)+'</option>'; }).join('');
+}
+function showRetype(){
+  const R = S.rt; if (!R) return;
+  const it = itemById(R.id); if (!it) return;
+  const nr = retypeRef(R);
+  let h = '<p class="h2" style="margin:0 0 2px">'+t('改类型／材质','Change type / material')+'</p><p class="sub" style="margin:0 0 10px">'+t('编号会跟着改。','The number changes with it.')+'</p>'+
+    '<div class="two"><div class="field" style="margin:0">'+lbl(t('类型','Type'),'')+'<select class="in" data-rt="type">'+codeOptions('Type', R.type)+'</select></div>'+
+    '<div class="field" style="margin:0">'+lbl(t('材质','Material'),'')+'<select class="in" data-rt="mat">'+codeOptions('Material', R.mat)+'</select></div></div>'+
+    '<div class="rtnew'+(nr?'':' off')+'">'+(nr ? t('新编号','New number')+'<b>'+esc(it.ref)+' → '+esc(nr)+'</b>' : t('选对的类型或材质，这里会显示新编号。','Pick the right type or material to see the new number.'))+'</div>';
+  if (R.fxErr) h += '<p class="err-text">'+esc(R.fxErr)+'</p>';
+  else if (!R.fx) h += '<p class="sub">'+t('正在查有什么会受影响…','Checking what this affects…')+'</p>';
+  else {
+    const lines = [[t('表格、PDF、登记表、供养牌都会用新编号','The form, PDF, register and tag will use the new number'), 0],
+                   [t('记录里留一行：旧编号 → 新编号，谁改的','The Log keeps a line: old → new, and who changed it'), 0],
+                   [t('旧编号 '+it.ref+' 以后不会再用，搜旧编号也找得到这件','The old number '+it.ref+' is never used again, and searching it still finds this piece'), 0]]
+      .concat(R.fx.map(fxText).filter(function(x){ return x[0]; }))
+      .concat([[t('其他人的手机要重开 app 才看到新编号','Other phones see the new number after reopening the app'), 0]]);
+    h += '<ul class="rtfx">'+lines.map(function(x){ return '<li class="'+(x[1]?'w':'')+'">'+esc(x[0])+'</li>'; }).join('')+'</ul>';
+  }
+  h += '<button class="btn" style="width:100%;margin-top:8px" data-a="doRetype"'+(nr && R.fx ? '' : ' disabled')+'>'+(nr ? t('改成 ','Change to ')+esc(nr) : t('改编号','Change the number'))+'</button>'+
+    '<button class="btn-out" style="width:100%;margin-top:10px" data-a="mClose">'+t('取消','Cancel')+'</button>';
+  modalShow(h, 'sheet');
+  Array.prototype.forEach.call(document.querySelectorAll('#modal [data-rt]'), function(sel){ sel.addEventListener('change', function(){ R[sel.getAttribute('data-rt')] = sel.value; showRetype(); }); });
+}
+function runRetype(){
+  const R = S.rt; if (!R) return;
+  const it0 = itemById(R.id); if (!it0) return;
+  const oldType = it0.type, oldName = it0.name;
+  modalSaving(t('正在改编号…','Changing the number…'));
+  api('changeItemCode', S.token, R.id, R.type, R.mat, R.ref, false).then(function(out){
+    const it = out.item; upsert(S.items, it); if (out.donation) upsert(S.donations, out.donation);
+    S.tagPool = null; saveCache();
+    if (S.form && S.form.id === it.id) { S.form.ref = it.ref; S.form.typeCode = it.type; S.form.matCode = it.material; renderCodeBox(); }
+    // Does the description still say the old type? (e.g. "earring" on a ring)
+    const ot = codeObj('Type', oldType), low = String(oldName).toLowerCase();
+    const said = oldType !== it.type && ot ? (ot.keywords||[]).filter(function(k){ k = String(k).toLowerCase().trim(); return k && low.indexOf(k) >= 0; }).sort(function(a,b){ return b.length-a.length; })[0] : '';
+    const todo = (out.effects||[]).map(fxText).filter(function(x){ return x[0] && x[1]; });
+    S.rt = null;
+    modalShow('<div class="micon ok">'+icon('check',32)+'</div><p class="t">'+t('已改成 ','Changed to ')+'<span class="mono">'+esc(it.ref)+'</span></p>'+
+      '<p class="s">'+t('原来是 ','Was ')+'<span class="mono">'+esc(out.oldRef)+'</span></p>'+
+      (todo.length ? '<p class="lbl" style="text-align:left;margin-top:12px">'+t('接下来要做：','Still to do:')+'</p><ul class="rtfx">'+todo.map(function(x){ return '<li class="w">'+esc(x[0])+'</li>'; }).join('')+'</ul>' : '')+
+      (said ? '<p class="s" style="text-align:left">'+t('品名里还写着「'+said+'」，记得在表格里改，再按保存。','The description still says "'+said+'": change it in the form and tap Save.')+'</p>' : '')+
+      '<button class="btn" style="width:100%;margin-top:12px" data-a="mClose">'+t('好','OK')+'</button>');
+    if (S.view !== 'itemForm') render();
+  }).catch(function(err){
+    if (errCode(err) === 'REF_CHANGED') { S.rt = null; modalShow('<p class="t">'+esc(errMsg(err))+'</p><button class="btn" style="width:100%;margin-top:12px" data-a="mClose">'+t('好','OK')+'</button>'); refresh(); return; }
+    modalFailed(err, runRetype, true);
+  });
+}
 function refreshMoveCount(){
   const M = S.form, list = movableItems();
   const n = list.filter(function(i){ return M.sel[i.id]; }).length;
@@ -4083,6 +4192,15 @@ document.addEventListener('click', function(e){
     case 'sendDue': { go('printForm', {id:id, copy:'Donor', due:1}); startPdf(null); break; }   // startPdf waits for the signatures to show
     case 'doPrint': try { setPageSize(); window.print(); } catch (err) { toast(t('这台设备不能打印。','This device can\'t print.'), true); } break;
     case 'editItem': openItemForm(id); go('itemForm', {id:id}); break;
+    case 'openRetype': openRetype(id); break;
+    case 'doRetype': runRetype(); break;
+    case 'toggleSetting': {
+      const k = el.getAttribute('data-k'), on = el.getAttribute('aria-checked') !== 'true';
+      el.setAttribute('aria-checked', String(on)); el.disabled = true;
+      api('setTeamSetting', S.token, k, on).then(function(st){ S.settings = st; saveCache(); el.disabled = false; toast(on ? t('已开','Turned on') : t('已关','Turned off')); })
+        .catch(function(err){ el.setAttribute('aria-checked', String(!on)); el.disabled = false; toast(errMsg(err), true); });
+      break;
+    }
     case 'handOver': S.form = { form:'hand', id:id, toName:'', toPhone:'', date:todayIso(), placeId:'', notes:'' }; go('handForm', {id:id}); break;
     case 'choosePlace': {
       openItemForm(id); go('itemForm', {id:id});
