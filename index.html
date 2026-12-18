@@ -121,6 +121,37 @@
   .twt .twc{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:9px;border:2px solid var(--green);background:#fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700}
   .twt:not(.off) .twc{background:var(--green)}
   .twlinks{display:flex;gap:14px}.twlinks .link{font-size:16px}
+  /* zoomed photos are scaled up and clipped back: keep the page from growing sideways */
+  #main{overflow-x:clip}.rp-th,.rp-dg,.rp-dp,.rp-grid{overflow:clip}
+  .rp-adjrow{display:flex;justify-content:flex-end;margin:10px 0 0}
+  .fpill{border:1.5px solid var(--green);color:var(--green);background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+  .fpill.on{background:var(--green);color:#fff}
+  .rp-adjtip{background:var(--navy);color:#fff;border-radius:12px;padding:10px 12px;line-height:1.5;margin:8px 0 4px}.rp-adjtip b{color:var(--gold)}
+  .rp.adj .rp-th,.rp.adj .rp-dp{grid-template-columns:repeat(3,1fr);gap:6px}
+  .fa{position:relative;display:block;border-radius:10px}
+  .rp.adj .fa::after{content:'';position:absolute;inset:0;border:2px dashed var(--gold);border-radius:10px;pointer-events:none;z-index:2}
+  .rp.adj .fa.drag::after{border:3px solid var(--green)}
+  .rp.adj img[data-pid]{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none}
+  .fz{position:absolute;right:4px;bottom:4px;display:flex;gap:4px;z-index:3}
+  .fz button{width:36px;height:36px;border-radius:50%;border:0;background:rgba(15,26,48,.8);color:#fff;font:inherit;font-size:20px;font-weight:700;line-height:1;padding:0;cursor:pointer}
+  .fz button[disabled]{opacity:.35}
+  #viewer .fe{flex:1;overflow:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom))}
+  #viewer .fe-ph{position:relative;width:-webkit-fit-content;width:fit-content;max-width:100%;margin:0 auto}
+  #viewer .fe-ph img{display:block;max-width:100%;max-height:44vh;cursor:crosshair;-webkit-user-drag:none}
+  #viewer .fe-dot{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #1E4A42,0 2px 8px rgba(0,0,0,.5);pointer-events:none}
+  #viewer .fe-dot::after{content:'';position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff}
+  #viewer .fe-note{font-size:16px;line-height:1.5;color:#eee;margin:12px 0}
+  #viewer .fe-lbl{font-size:16px;font-weight:700;color:#FFE39A;margin:0 0 6px}
+  #viewer .fe-pv{display:flex;gap:12px;align-items:flex-end;margin-bottom:12px}
+  #viewer .fe-pv div{text-align:center;font-size:16px;color:#ccc;overflow:hidden}
+  #viewer .fe-sq,#viewer .fe-43{height:96px;object-fit:cover;border-radius:10px;display:block;margin-bottom:4px;background:#222}
+  #viewer .fe-sq{width:96px}#viewer .fe-43{width:128px}
+  #viewer .fe-seg{display:flex;background:rgba(255,255,255,.14);border-radius:999px;padding:4px;margin-bottom:14px}
+  #viewer .fe-seg button{flex:1;border:0;background:none;color:#fff;font:inherit;font-size:16px;padding:9px;border-radius:999px;cursor:pointer}
+  #viewer .fe-seg button.on{background:#fff;color:var(--green);font-weight:700}
+  #viewer .fe-two{display:flex;gap:8px}#viewer .fe-two button{flex:1;margin:0;width:auto}#viewer .fe-two .btn2{color:var(--green);background:#fff}
+  .fqcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:16px;line-height:1.5}
+  .fqcard .btn{margin:10px 0 0;width:100%}
   .tagprev{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
   /* 供养牌 layout, in tag millimetres (--u): 1mm when printed, scaled to the card width on screen */
   .tagbig{position:relative;width:100%;max-width:420px;aspect-ratio:45/25;background:center/100% 100% no-repeat;border-radius:4px;container-type:inline-size;--u:calc(100cqw / 45)}
@@ -856,7 +887,7 @@ function thumbUrl(id, size){ return 'https://drive.google.com/thumbnail?id='+enc
 function photoTag(id, size, cls){
   if (!id) return '<div class="'+cls+' ph-empty">'+icon('image', cls==='hero'?32:24)+'</div>';
   const src = S.photoCache[id] || thumbUrl(id, size);
-  return '<img class="'+cls+'" src="'+esc(src)+'" data-pid="'+esc(id)+'" alt="" loading="lazy" onerror="photoFallback(this)">';
+  return '<img class="'+cls+'" src="'+esc(src)+'" data-pid="'+esc(id)+'" alt="" loading="lazy" onload="fcFit(this)" onerror="photoFallback(this)">';
 }
 function photoFallback(img){
   const id = img.getAttribute('data-pid');
@@ -871,6 +902,316 @@ function photoFallback(img){
     delete S.photoPending[id];
     img.style.visibility = 'hidden';
   });
+}
+/* ───────── Photo focus ─────────
+   Item and donor photos keep a point to aim crops at (x, y: 0–1 across / down) and a zoom (1 = whole width or height):
+   [x, y, zoom, 'a' found by a phone | 'h' set by hand]. Documents never get one and always show whole.
+   Squares and 4:3 boxes in lists, the report and the saved picture all use it. */
+const FACE_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';
+const FOCUS_ZOOMS = [1, 1.6, 2.4];
+// Older phones without overflow: clip only aim (no zoom), so a zoomed photo never makes the page scroll sideways
+const FC_ZOOM = !!(window.CSS && CSS.supports && CSS.supports('overflow', 'clip'));
+function focusIndex(){
+  const m = {};
+  (S.items || []).forEach(function(i){ const f = i.focus; if (f) for (const k in f) m[k] = f[k]; });
+  (S.donations || []).forEach(function(d){ const f = d.donorFocus; if (f) for (const k in f) m[k] = f[k]; });
+  S.fIdx = m;
+}
+function focusOf(pid){
+  if (!pid) return null;
+  if (S.fLocal && S.fLocal[pid]) return S.fLocal[pid];
+  if (!S.fIdx) focusIndex();
+  return S.fIdx[pid] || null;
+}
+function clamp01(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+// The part of the photo (iw × ih) a box (bw × bh) shows: [sx, sy, sw, sh] in photo pixels
+function focusCrop(iw, ih, bw, bh, f){
+  f = f || [0.5, 0.5, 1];
+  const z = Math.max(1, f[2] || 1), s = Math.max(bw / iw, bh / ih) * z, sw = bw / s, sh = bh / s;
+  return [clamp01(f[0] * iw - sw / 2, 0, iw - sw), clamp01(f[1] * ih - sh / 2, 0, ih - sh), sw, sh];
+}
+// Point the crop of an <img> (object-fit: cover) at its photo's focus; pictures shown whole are left alone
+function fcFit(img){
+  const pid = img.getAttribute('data-pid'), st = img.style;
+  const f = focusOf(pid);
+  const reset = function(){ if (img.__fc) { st.objectPosition = ''; st.transform = ''; st.transformOrigin = ''; st.clipPath = ''; st.webkitClipPath = ''; st.borderRadius = ''; img.__fc = 0; } };
+  if (!f || !img.naturalWidth) return reset();
+  if (img.__r === undefined) { const cs = getComputedStyle(img); if (cs.objectFit !== 'cover') { img.__r = -1; } else img.__r = parseFloat(cs.borderTopLeftRadius) || 0; }
+  if (img.__r < 0) return reset();
+  const bw = img.clientWidth, bh = img.clientHeight; if (!bw || !bh) return;
+  const iw = img.naturalWidth, ih = img.naturalHeight, z = FC_ZOOM ? Math.max(1, f[2] || 1) : 1;
+  const c = focusCrop(iw, ih, bw, bh, [f[0], f[1], z]), s = bw / c[2];
+  // cover-scaled photo moved so the crop starts at the box corner, then scaled up by z from the corner and clipped back
+  st.objectPosition = (-c[0] * s / z).toFixed(2)+'px '+(-c[1] * s / z).toFixed(2)+'px';
+  if (z > 1.001) {
+    const clip = 'inset(0 '+(bw - bw / z).toFixed(2)+'px '+(bh - bh / z).toFixed(2)+'px 0 round '+(img.__r / z).toFixed(2)+'px)';
+    st.transformOrigin = '0 0'; st.transform = 'scale('+z+')'; st.clipPath = clip; st.webkitClipPath = clip; st.borderRadius = '0';
+  } else { st.transform = ''; st.transformOrigin = ''; st.clipPath = ''; st.webkitClipPath = ''; st.borderRadius = ''; }
+  img.__fc = 1;
+}
+function fcFitPid(pid){ document.querySelectorAll('img[data-pid="'+pid+'"]').forEach(fcFit); }
+let fcResizeT = 0;
+window.addEventListener('resize', function(){ clearTimeout(fcResizeT); fcResizeT = setTimeout(function(){ document.querySelectorAll('img[data-pid]').forEach(fcFit); }, 200); });
+// What kind of photo, and may this person set its focus?
+function photoKind(pid){
+  const it = (S.items || []).filter(function(i){ return (i.photos || []).indexOf(pid) >= 0; })[0];
+  if (it) return { kind: 'item', ok: isLead() || !!it.mine };
+  const d = (S.donations || []).filter(function(x){ return (x.donorPhotos || []).some(function(p){ return p.id === pid; }); })[0];
+  if (d) return { kind: 'donor', ok: isLead() || (d.donorPhotos || []).some(function(p){ return p.id === pid && p.del; }) };
+  return null;
+}
+function applyFocusOut(out){
+  if (!out) return;
+  const pids = [];
+  Object.keys(out.items || {}).forEach(function(id){ const it = itemById(id); if (it) { it.focus = out.items[id]; pids.push.apply(pids, it.photos || []); } });
+  Object.keys(out.donations || {}).forEach(function(id){ const d = donById(id); if (d) { d.donorFocus = out.donations[id]; (d.donorPhotos || []).forEach(function(p){ pids.push(p.id); }); } });
+  focusIndex(); saveCache();
+  pids.forEach(function(p){ if (S.fLocal && S.fLocal[p] && S.fIdx[p] && S.fIdx[p].slice(0, 3).join() === S.fLocal[p].slice(0, 3).join()) delete S.fLocal[p]; fcFitPid(p); });
+}
+
+// ── Finding the focus on this phone ──
+let FACE_DET = null;
+function faceDetector(){
+  if (FACE_DET) return FACE_DET;
+  FACE_DET = new Promise(function(res, rej){
+    const give = setTimeout(function(){ rej(new Error('FACE_TIMEOUT')); }, 25000);
+    const sc = document.createElement('script'); sc.src = FACE_CDN + 'face_detection.js'; sc.crossOrigin = 'anonymous';
+    sc.onload = function(){
+      try {
+        const fd = new window.FaceDetection({ locateFile: function(p){ return FACE_CDN + p; } });
+        fd.setOptions({ model: 'full', minDetectionConfidence: 0.5 });
+        let cb = null; fd.onResults(function(r){ const k = cb; cb = null; if (k) k(r); });
+        const run = { detect: function(cv){ return new Promise(function(ok, bad){ cb = ok; fd.send({ image: cv }).catch(function(e){ cb = null; bad(e); }); }); } };
+        fd.initialize().then(function(){ clearTimeout(give); res(run); }, function(e){ clearTimeout(give); rej(e); });
+      } catch (e) { clearTimeout(give); rej(e); }
+    };
+    sc.onerror = function(){ clearTimeout(give); rej(new Error('FACE_LOAD')); };
+    document.head.appendChild(sc);
+  });
+  FACE_DET.catch(function(){});
+  return FACE_DET;
+}
+function smallCanvas(im, max){
+  const k = Math.min(1, max / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round((im.naturalWidth || im.width) * k)); c.height = Math.max(1, Math.round((im.naturalHeight || im.height) * k));
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c;
+}
+// How far to zoom so a region (rw × rh photo pixels) fills a box of shape `ratio` (w/h) with some room around it
+function zoomFor(rw, rh, iw, ih, ratio, lo, hi){
+  const cw = Math.min(iw, ih * ratio), ch = cw / ratio;
+  return Math.round(clamp01(Math.min(cw / Math.max(rw, 1), ch / Math.max(rh, 1)), lo, hi) * 100) / 100;
+}
+// Where the subject is: what stands out from the background colour, plus edges. Returns a box (0–1) or null.
+function salientBox(c){
+  const W = c.width, H = c.height, n = W * H; if (n < 100) return null;
+  const d = c.getContext('2d').getImageData(0, 0, W, H).data;
+  const fw = Math.max(1, Math.round(Math.min(W, H) * 0.06)), R = [], G = [], B = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < fw || y < fw || x >= W - fw || y >= H - fw) { const p = (y * W + x) * 4; R.push(d[p]); G.push(d[p + 1]); B.push(d[p + 2]); }
+  const med = function(a){ a.sort(function(p, q){ return p - q; }); return a[a.length >> 1]; };
+  const mr = med(R), mg = med(G), mb = med(B);
+  const L = new Float32Array(n), cd = new Float32Array(n), ed = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const p = i * 4, r = d[p], g = d[p + 1], b = d[p + 2]; L[i] = 0.299 * r + 0.587 * g + 0.114 * b; cd[i] = Math.sqrt((r - mr) * (r - mr) + (g - mg) * (g - mg) + (b - mb) * (b - mb)); }
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x;
+    const gx = L[i - W + 1] + 2 * L[i + 1] + L[i + W + 1] - L[i - W - 1] - 2 * L[i - 1] - L[i + W - 1];
+    const gy = L[i + W - 1] + 2 * L[i + W] + L[i + W + 1] - L[i - W - 1] - 2 * L[i - W] - L[i - W + 1];
+    ed[i] = Math.sqrt(gx * gx + gy * gy);
+  }
+  const pct = function(a, q){ const b = Float32Array.from(a).sort(); return b[Math.min(b.length - 1, Math.floor(b.length * q))] || 0; };
+  const cm = Math.max(pct(cd, 0.99), 24), em = Math.max(pct(ed, 0.99), 40);
+  const sc = new Float32Array(n);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, dx = (x / W - 0.5) * 2, dy = (y / H - 0.5) * 2;
+    sc[i] = (0.65 * Math.min(1, cd[i] / cm) + 0.35 * Math.min(1, ed[i] / em)) * (1 - 0.12 * (dx * dx + dy * dy) / 2);
+  }
+  // Otsu threshold over 64 bins
+  const hist = new Array(64).fill(0); for (let i = 0; i < n; i++) hist[Math.min(63, Math.floor(sc[i] * 64))]++;
+  let sum = 0; for (let k = 0; k < 64; k++) sum += k * hist[k];
+  let sB = 0, wB = 0, best = 0, th = 16;
+  for (let k = 0; k < 64; k++) { wB += hist[k]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += k * hist[k]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; th = k; } }
+  const t0 = Math.max((th + 1) / 64, 0.3);
+  const cx = new Float64Array(W), cy = new Float64Array(H); let cnt = 0, tot = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = sc[y * W + x]; if (v > t0) { cx[x] += v; cy[y] += v; cnt++; tot += v; } }
+  if (cnt < n * 0.003 || cnt > n * 0.7 || !tot) return null;
+  const edge = function(a, q){ let acc = 0; for (let k = 0; k < a.length; k++) { acc += a[k]; if (acc >= tot * q) return k; } return a.length - 1; };
+  const x0 = edge(cx, 0.04), x1 = edge(cx, 0.96) + 1, y0 = edge(cy, 0.04), y1 = edge(cy, 0.96) + 1;
+  return { x0: x0 / W, x1: x1 / W, y0: y0 / H, y1: y1 / H, share: cnt / n };
+}
+function focusFromBox(b, iw, ih, ratio, pad, hi){
+  const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, rw = (b.x1 - b.x0) * iw * pad, rh = (b.y1 - b.y0) * ih * pad;
+  return [Math.round(cx * 1000) / 1000, Math.round(cy * 1000) / 1000, zoomFor(rw, rh, iw, ih, ratio, 1, hi)];
+}
+// Faces → aim at the faces with some shoulders (and the offering in hand) below; fill a 4:3 box
+function focusFromFaces(boxes, iw, ih){
+  let x0 = 1, x1 = 0, y0 = 1, y1 = 0, fh = 0;
+  boxes.forEach(function(b){ x0 = Math.min(x0, b.xCenter - b.width / 2); x1 = Math.max(x1, b.xCenter + b.width / 2); y0 = Math.min(y0, b.yCenter - b.height / 2); y1 = Math.max(y1, b.yCenter + b.height / 2); fh = Math.max(fh, b.height); });
+  const fwAvg = boxes.reduce(function(a, b){ return a + b.width; }, 0) / boxes.length;
+  const r = { x0: Math.max(0, x0 - fwAvg * 0.7), x1: Math.min(1, x1 + fwAvg * 0.7), y0: Math.max(0, y0 - fh * 0.45), y1: Math.min(1, y1 + fh * 1.7) };
+  return focusFromBox(r, iw, ih, 4 / 3, 1.1, 2.2);
+}
+// No face found (or the face finder can't load): the highest patch of skin colour, else a little above the middle
+function focusFromPeople(c, iw, ih){
+  const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data, pts = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const p = (y * W + x) * 4, r = d[p], g = d[p + 1], b = d[p + 2];
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    if (cb > 77 && cb < 127 && cr > 135 && cr < 173 && r > 60) pts.push([x, y]);
+  }
+  if (pts.length > W * H * 0.004) {
+    const top = pts.reduce(function(m, q){ return Math.min(m, q[1]); }, H), band = pts.filter(function(q){ return q[1] <= top + H * 0.18; });
+    if (band.length > W * H * 0.002) {
+      const xs = band.map(function(q){ return q[0]; }).sort(function(a, b){ return a - b; });
+      const bx0 = xs[Math.floor(xs.length * 0.05)] / W, bx1 = (xs[Math.floor(xs.length * 0.95)] + 1) / W;
+      const fh = Math.max(0.06, (bx1 - bx0) * W / H);
+      return focusFromBox({ x0: Math.max(0, bx0 - 0.08), x1: Math.min(1, bx1 + 0.08), y0: Math.max(0, top / H - fh * 0.4), y1: Math.min(1, top / H + fh * 2.6) }, iw, ih, 4 / 3, 1.1, 1.5);
+    }
+  }
+  return [0.5, ih > iw ? 0.4 : 0.45, 1];
+}
+function findFocus(src, kind){
+  return loadImg(src).then(function(im){
+    if (!im || !im.naturalWidth) return null;
+    const iw = im.naturalWidth, ih = im.naturalHeight;
+    if (kind === 'donor') {
+      return faceDetector().then(function(fd){ return fd.detect(smallCanvas(im, 640)); }).then(function(r){
+        const boxes = ((r && r.detections) || []).map(function(x){ return x.boundingBox; }).filter(function(b){ return b && b.width > 0; });
+        return boxes.length ? focusFromFaces(boxes, iw, ih) : focusFromPeople(smallCanvas(im, 200), iw, ih);
+      }, function(){ return focusFromPeople(smallCanvas(im, 200), iw, ih); });
+    }
+    const b = salientBox(smallCanvas(im, 200));
+    return b ? focusFromBox(b, iw, ih, 1, 1.35, 2.6) : [0.5, 0.5, 1];
+  });
+}
+
+// ── Queue: photos without a focus get one, a few at a time, in the background ──
+function focusNeed(ids){
+  S.fq = S.fq || { q: [], busy: false, tried: {}, done: 0, total: 0 };
+  return (ids || []).filter(function(id, k, a){ if (!id || a.indexOf(id) !== k || focusOf(id) || S.fq.tried[id]) return false; const pk = photoKind(id); return !!(pk && pk.ok); });
+}
+function focusQueue(ids){
+  const add = focusNeed(ids); if (!add.length) return 0;
+  add.forEach(function(id){ S.fq.tried[id] = 1; S.fq.q.push(id); });
+  S.fq.total += add.length; focusRun(); return add.length;
+}
+function focusRun(){
+  const F = S.fq; if (!F || F.busy || !F.q.length || !S.token) return;
+  F.busy = true; const batch = [];
+  function flush(){
+    const list = batch.splice(0);
+    return list.length ? api('setPhotoFocus', S.token, list).then(applyFocusOut, function(){}) : Promise.resolve();
+  }
+  (function step(){
+    const id = F.q.shift();
+    if (!id) return flush().then(function(){ F.busy = false; focusProgress(); if (F.q.length) focusRun(); });
+    const pk = photoKind(id);
+    (pk && !focusOf(id) ? (S.photoCache[id] ? Promise.resolve(S.photoCache[id]) : api('getPhoto', S.token, id)) : Promise.resolve(''))
+      .then(function(d){ return d ? findFocus(d, pk.kind) : null; })
+      .then(function(fo){ if (fo) batch.push({ id: id, x: fo[0], y: fo[1], z: fo[2] }); }, function(){})
+      .then(function(){ F.done++; focusProgress(); return batch.length >= 6 ? flush() : null; })
+      .then(step, step);
+  })();
+}
+function focusProgress(){
+  const el = document.getElementById('fqProg'), F = S.fq; if (!el || !F) return;
+  const left = F.q.length + (F.busy ? 1 : 0);
+  el.textContent = left ? t('正在找重点：'+Math.min(F.done, F.total)+' / '+F.total+' 张 · 可以继续用 app，别关掉','Finding focus: '+Math.min(F.done, F.total)+' / '+F.total+' · keep the app open')
+                        : t('完成了 ✓ 共 '+F.total+' 张','Done ✓ '+F.total+' photos');
+}
+function allFocusPhotos(){
+  const ids = [];
+  (S.items || []).forEach(function(i){ (i.photos || []).forEach(function(p){ ids.push(p); }); });
+  (S.donations || []).forEach(function(d){ (d.donorPhotos || []).forEach(function(p){ ids.push(p.id); }); });
+  return ids;
+}
+function focusCard(){
+  const need = focusNeed(allFocusPhotos()).length, F = S.fq || {}, running = F.busy || (F.q && F.q.length);
+  return '<div class="sec" style="margin-top:14px">'+t('照片重点','Photo focus')+'</div><div class="fqcard">'+
+    t('新照片加进来时，app 会自动找人脸／供品，让小图对准它。旧照片可以在这里一次过找。','New photos get their focus (faces / the piece) automatically when added. Older photos can be done here in one go.')+
+    (running ? '<p class="sub" id="fqProg" style="margin:8px 0 0"></p>' :
+     need ? '<button class="btn" data-a="fqAll">'+t('为旧照片找重点（'+need+' 张）','Find focus for older photos ('+need+')')+'</button><p class="sub" id="fqProg" style="margin:8px 0 0"></p>'
+          : '<p class="sub" id="fqProg" style="margin:8px 0 0">'+(F.total ? t('完成了 ✓ 共 '+F.total+' 张','Done ✓ '+F.total+' photos') : t('所有照片都有重点了 ✓','Every photo has a focus ✓'))+'</p>')+'</div>';
+}
+
+// ── Setting it by hand ──
+function focusSet(pid, f){ S.fLocal = S.fLocal || {}; S.fLocal[pid] = [f[0], f[1], f[2], 'h']; fcFitPid(pid); }
+let fSaveT = 0;
+function focusSaveSoon(pid){
+  S.fDirty = S.fDirty || {}; S.fDirty[pid] = 1; if (S.view === 'report') S.rpPng = '';
+  clearTimeout(fSaveT); fSaveT = setTimeout(focusSaveNow, 600);
+}
+function focusSaveNow(){
+  const ids = Object.keys(S.fDirty || {}); S.fDirty = {}; if (!ids.length) return Promise.resolve();
+  const list = ids.map(function(id){ const f = S.fLocal && S.fLocal[id]; return f ? { id: id, x: f[0], y: f[1], z: f[2], hand: true } : null; }).filter(Boolean);
+  if (!list.length) return Promise.resolve();
+  return api('setPhotoFocus', S.token, list).then(applyFocusOut, function(err){ ids.forEach(function(id){ S.fDirty[id] = 1; }); toast(errMsg(err), true); });
+}
+// keep x, y where the crop can still move (no dead zone at the edges)
+function focusClampFor(img, f){
+  const iw = img.naturalWidth, ih = img.naturalHeight, bw = img.clientWidth, bh = img.clientHeight;
+  if (!iw || !bw) return f;
+  const c = focusCrop(iw, ih, bw, bh, [0.5, 0.5, f[2]]), hx = c[2] / iw / 2, hy = c[3] / ih / 2;
+  return [hx >= 0.5 ? 0.5 : clamp01(f[0], hx, 1 - hx), hy >= 0.5 ? 0.5 : clamp01(f[1], hy, 1 - hy), f[2]];
+}
+let FDRAG = null;
+document.addEventListener('pointerdown', function(e){
+  const img = e.target.closest && e.target.closest('.rp.adj img[data-pid]'); if (!img || !img.naturalWidth) return;
+  const pid = img.getAttribute('data-pid'), pk = photoKind(pid); if (!pk || !pk.ok) return;
+  e.preventDefault();
+  const f = (focusOf(pid) || [0.5, 0.5, 1]).slice(0, 3), c = focusCrop(img.naturalWidth, img.naturalHeight, img.clientWidth, img.clientHeight, f);
+  FDRAG = { img: img, pid: pid, id: e.pointerId, x0: e.clientX, y0: e.clientY, f0: focusClampFor(img, f), k: img.clientWidth / c[2], moved: false };
+  try { img.setPointerCapture(e.pointerId); } catch (x) {}
+  const wrap = img.closest('.fa'); if (wrap) wrap.classList.add('drag');
+});
+document.addEventListener('pointermove', function(e){
+  const D = FDRAG; if (!D || e.pointerId !== D.id) return;
+  const dx = e.clientX - D.x0, dy = e.clientY - D.y0; if (!D.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+  D.moved = true; e.preventDefault();
+  // finger right → the photo moves right → the point in the middle moves left
+  const iw = D.img.naturalWidth, ih = D.img.naturalHeight;
+  focusSet(D.pid, focusClampFor(D.img, [D.f0[0] - dx / D.k / iw, D.f0[1] - dy / D.k / ih, D.f0[2]]));
+});
+function fDragEnd(e){
+  const D = FDRAG; if (!D || e.pointerId !== D.id) return; FDRAG = null;
+  const wrap = D.img.closest('.fa'); if (wrap) wrap.classList.remove('drag');
+  if (D.moved) focusSaveSoon(D.pid);
+}
+document.addEventListener('pointerup', fDragEnd);
+document.addEventListener('pointercancel', fDragEnd);
+// In the report: the photo, and while adjusting, a frame with − / + on it
+function rpPic(pid, size, cls){
+  const tag = photoTag(pid, size, cls);
+  if (!S.rpAdj || !pid) return tag;
+  const pk = photoKind(pid); if (!pk || !pk.ok) return tag;
+  const z = (focusOf(pid) || [0, 0, 1])[2];
+  return '<span class="fa">'+tag+'<span class="fz"><button type="button" data-a="fZoom" data-p="'+esc(pid)+'" data-v="-1" aria-label="'+t('缩小','Zoom out')+'"'+(z <= 1.001 ? ' disabled' : '')+'>−</button>'+
+    '<button type="button" data-a="fZoom" data-p="'+esc(pid)+'" data-v="1" aria-label="'+t('放大','Zoom in')+'"'+(z >= 3.99 ? ' disabled' : '')+'>+</button></span></span>';
+}
+function rpAdjRow(R){
+  const any = R.items.some(function(i){ return (i.photos || []).length; }) || (S.rpPics && R.groups.some(function(g){ return g.pics.length; }));
+  if (!any) return '';
+  return '<div class="rp-adjrow noprint"><button class="fpill'+(S.rpAdj ? ' on' : '')+'" data-a="fAdj">'+(S.rpAdj ? '✓ '+t('调整中','Adjusting') : '✥ '+t('调整照片','Adjust photos'))+'</button></div>'+
+    (S.rpAdj ? '<div class="rp-adjtip noprint">'+t('<b>拖动</b>照片对准重点，按 <b>− +</b> 放大缩小。放手就存好。','<b>Drag</b> a photo to aim it, <b>− +</b> to zoom. Saved as you go.')+'</div>' : '');
+}
+// The photo viewer's ⌖: the bigger, calmer way (tap the important spot, pick a zoom)
+function renderFocusEdit(v, W){
+  const E = W.fe, pid = E.pid, f = focusOf(pid) || E.f, z = f[2] || 1;
+  const near = FOCUS_ZOOMS.reduce(function(a, b){ return Math.abs(b - z) < Math.abs(a - z) ? b : a; }, 1);
+  const src = S.photoCache[pid] || thumbUrl(pid, 1600);
+  const seg = function(zv, label){ return '<button type="button" class="'+(near === zv ? 'on' : '')+'" data-a="feZoom" data-v="'+zv+'">'+label+'</button>'; };
+  v.innerHTML = '<div class="vtop"><span style="font-size:18px;font-weight:700">'+t('设定照片重点','Set the photo focus')+'</span><button class="vbtn" data-a="feClose" aria-label="'+t('关闭','Close')+'">'+icon('x',24)+'</button></div>'+
+    '<div class="fe"><div class="fe-ph"><img id="feImg" src="'+esc(src)+'" alt="" data-a="feTap" onerror="feImgFallback(this)"><span class="fe-dot" style="left:'+(f[0]*100).toFixed(1)+'%;top:'+(f[1]*100).toFixed(1)+'%"></span></div>'+
+    '<p class="fe-note">'+t('点一下照片里<b>最重要的地方</b>，小图会对准这里。','Tap the <b>most important spot</b>; small pictures will aim there.')+'</p>'+
+    '<p class="fe-lbl">'+t('小图会是这样','The small pictures')+'</p><div class="fe-pv"><div>'+photoTag(pid, 400, 'fe-sq')+t('供品格子','Squares')+'</div><div>'+photoTag(pid, 400, 'fe-43')+t('报告','Report')+'</div></div>'+
+    '<p class="fe-lbl">'+t('放大','Zoom')+'</p><div class="fe-seg">'+seg(1, t('原图','Whole'))+seg(1.6, t('中','Medium'))+seg(2.4, t('大','Close'))+'</div>'+
+    '<div class="fe-two"><button class="btn2" data-a="feAuto">↺ '+t('让 app 自动找','Let the app find it')+'</button><button class="btn" data-a="feDone">'+t('完成','Done')+'</button></div></div>';
+}
+function feImgFallback(img){ const pid = S.vw && S.vw.fe && S.vw.fe.pid; if (!pid || img.getAttribute('data-fb')) return; img.setAttribute('data-fb', '1'); photoData(pid).then(function(d){ if (d) img.src = d; }); }
+function focusTap(el, e){
+  const W = S.vw; if (!W || !W.fe) return;
+  const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const f = focusOf(W.fe.pid) || W.fe.f;
+  const nf = [clamp01((e.clientX - r.left) / r.width, 0, 1), clamp01((e.clientY - r.top) / r.height, 0, 1), f[2] || 1];
+  focusSet(W.fe.pid, nf); W.fe.dirty = true; renderViewer();
 }
 function compressImage(file, maxDim, quality){
   maxDim = maxDim || 1280; quality = quality || 0.72;
@@ -993,7 +1334,7 @@ function onDonorPicked(e){
   function next(){
     if (i >= list.length) return Promise.resolve();
     const f = list[i++]; modalSaving(t('上传中…','Uploading…'), i - 1, list.length);
-    return compressImage(f, 1600, 0.8).then(function(data){ return api('uploadPhoto', S.token, data, 'donor'); })
+    return compressImage(f, 1600, 0.8).then(function(data){ return api('uploadPhoto', S.token, data, 'donor').then(function(id){ S.photoCache[id] = data; return id; }); })
       .then(function(id){ ids.push(id); }, function(){ fails++; }).then(next);
   }
   next().then(function(){
@@ -1001,7 +1342,7 @@ function onDonorPicked(e){
     modalSaving(t('保存中…','Saving…'));
     return api('addDonorPhotos', S.token, did, ids);
   }).then(function(saved){
-    upsert(S.donations, saved); saveCache(); modalClose(); render();
+    upsert(S.donations, saved); saveCache(); modalClose(); render(); focusQueue(ids);
     toast(t('已加 '+ids.length+' 张供养者照片 ✓', ids.length+' photo'+(ids.length>1?'s':'')+' added ✓')+(fails ? t('（'+fails+' 张没上传到）',' ('+fails+' failed)') : '')+(files.length > list.length ? t('（最多 '+MAX_DONOR_PICS+' 张）',' (max '+MAX_DONOR_PICS+')') : ''));
   }).catch(function(err){ modalClose(); toast(errMsg(err), true); });
 }
@@ -1099,11 +1440,11 @@ function makeReportPng(btn){
     const W = 1080, P = 48, COLS = 3, GAP = 18, CW = (W - P*2 - GAP*(COLS-1)) / COLS, PH = CW, CH = PH + 92;
     const SERIF = '"Noto Serif SC","Songti SC","STSong",serif', SANS = '"Noto Sans SC","PingFang SC","Microsoft YaHei",Roboto,sans-serif', MONO = 'ui-monospace,Menlo,Consolas,monospace';
     const c = document.createElement('canvas'), g = c.getContext('2d');
-    function cover(im, x, y, w, h){ if (!im) return; const sc = Math.max(w / im.width, h / im.height), sw = w / sc, sh = h / sc; g.drawImage(im, (im.width-sw)/2, (im.height-sh)/2, sw, sh, x, y, w, h); }
+    function cover(im, x, y, w, h, pid){ if (!im) return; const k = focusCrop(im.width, im.height, w, h, focusOf(pid)); g.drawImage(im, k[0], k[1], k[2], k[3], x, y, w, h); }
     function dpRow(gi, x0, y0, cols, w, h, gap, r){
       R.groups[gi].pics.forEach(function(id, j){
         const x = x0 + (j % cols)*(w+gap), yy = y0 + Math.floor(j / cols)*(h+gap);
-        g.save(); rr(x, yy, w, h, r); g.clip(); g.fillStyle = '#1b1b1b'; g.fillRect(x, yy, w, h); cover(dpImg(gi, j), x, yy, w, h); g.restore();
+        g.save(); rr(x, yy, w, h, r); g.clip(); g.fillStyle = '#1b1b1b'; g.fillRect(x, yy, w, h); cover(dpImg(gi, j), x, yy, w, h, id); g.restore();
       });
     }
     function wrap(txt, maxW){ const lines = []; let cur = ''; Array.from(txt).forEach(function(ch){ if (g.measureText(cur+ch).width > maxW && cur) { lines.push(cur); cur = ch; } else cur += ch; }); if (cur) lines.push(cur); return lines; }
@@ -1150,7 +1491,7 @@ function makeReportPng(btn){
         R.groups.forEach(function(gr, gi){
           const x = P + (gi % DC)*(DW+DG), yy = y + Math.floor(gi / DC)*(DH+56);
           g.save(); rr(x, yy, DW, DH, 16); g.clip(); g.fillStyle = gr.pics.length ? '#1b1b1b' : '#f3ead8'; g.fillRect(x, yy, DW, DH);
-          if (gr.pics.length) cover(dpImg(gi, 0), x, yy, DW, DH); else { g.fillStyle = '#9a8f7e'; g.font = '26px '+SANS; const tw = g.measureText('没有照片').width; g.fillText('没有照片', x+(DW-tw)/2, yy+DH/2+9); }
+          if (gr.pics.length) cover(dpImg(gi, 0), x, yy, DW, DH, gr.pics[0]); else { g.fillStyle = '#9a8f7e'; g.font = '26px '+SANS; const tw = g.measureText('没有照片').width; g.fillText('没有照片', x+(DW-tw)/2, yy+DH/2+9); }
           g.restore();
           g.font = '28px '+SANS; g.fillStyle = '#2a2420'; const nm = fit(gr.name, DW-110); g.fillText(nm, x, yy+DH+38);
           g.fillStyle = '#6d6252'; g.fillText(' · '+gr.items.length+' 件', x + g.measureText(nm).width, yy+DH+38);
@@ -1173,7 +1514,7 @@ function makeReportPng(btn){
         const x = P + (i % TC)*(TS+TG), yy = y + Math.floor(i / TC)*(TS+TG);
         g.save(); rr(x, yy, TS, TS, 10); g.clip(); g.fillStyle = '#1b1b1b'; g.fillRect(x, yy, TS, TS);
         const im = out[i];
-        if (im) { const sc = Math.max(TS / im.width, TS / im.height), sw = TS / sc, sh = TS / sc; g.drawImage(im, (im.width-sw)/2, (im.height-sh)/2, sw, sh, x, yy, TS, TS); }
+        if (im) cover(im, x, yy, TS, TS, it.photos[0]);
         g.restore();
       });
       y += trows*(TS+TG);
@@ -1224,7 +1565,7 @@ function makeReportPng(btn){
         const col = i % COLS, x = P + col*(CW+GAP); if (col===0 && i) y += CH + GAP;
         rr(x, y, CW, CH, 14, '#ffffff', '#e4d9c3');
         g.save(); rr(x, y, CW, PH, 14); g.clip(); g.fillStyle = '#1b1b1b'; g.fillRect(x, y, CW, PH);
-        cover(out[R.items.indexOf(it)], x, y, CW, PH);
+        cover(out[R.items.indexOf(it)], x, y, CW, PH, it.photos[0]);
         g.restore();
         g.fillStyle = '#2a2420'; g.font = 'bold 26px '+SANS; g.fillText(fit(it.name + (it.weight ? ' · '+it.weight+' g' : ''), CW-24), x+12, y+PH+38);
         g.fillStyle = '#6d6252'; g.font = '22px '+MONO; g.fillText(fit(it.ref, CW-20), x+12, y+PH+72);
@@ -1289,6 +1630,7 @@ function saveRotation(){
   }).then(function(r){
     upsert(S.items, r.saved); S.items.sort(byRef); saveCache(); modalClose();
     if (S.vw === W) { W.ids[W.i] = r.newId; W.rot = 0; renderViewer(); }
+    focusQueue([r.newId]);
     toast(t('照片方向已存 ✓','Photo direction saved ✓'));
   }).catch(function(err){ modalClose(); toast(errMsg(err), true); });
 }
@@ -1304,9 +1646,10 @@ function viewerGo(i){ if (!S.vw) return; const n = S.vw.ids.length; S.vw.i = (i 
 function closeViewer(){ const v = document.getElementById('viewer'), wasHang = S.vw && S.vw.hang; if (v) { v.hidden = true; v.innerHTML = ''; } S.vw = null; document.body.style.overflow = ''; if (wasHang && S.view==='hang') render(); }
 function renderViewer(){
   const v = document.getElementById('viewer'), W = S.vw; if (!v || !W) return;
+  if (W.fe) return renderFocusEdit(v, W);
   const many = W.ids.length > 1;
   const hit = W.hang && S.hang && tagItem(S.hang.ids[W.i]);
-  v.innerHTML = '<div class="vtop"><span>'+(hit ? '<span class="vref">'+esc(hit.ref)+'</span><span class="vcap">'+esc(hit.name)+' · '+(W.i+1)+' / '+W.ids.length+'</span>' : many ? (W.i+1)+' / '+W.ids.length : '')+'</span><span style="display:flex;gap:8px">'+(W.ids[W.i] ? '<button class="vbtn" data-a="vRot" aria-label="'+t('转 90°','Rotate 90°')+'">⟳</button>' : '')+'<button class="vbtn" data-a="vClose" aria-label="'+t('关闭','Close')+'">'+icon('x',24)+'</button></span></div>'+
+  v.innerHTML = '<div class="vtop"><span>'+(hit ? '<span class="vref">'+esc(hit.ref)+'</span><span class="vcap">'+esc(hit.name)+' · '+(W.i+1)+' / '+W.ids.length+'</span>' : many ? (W.i+1)+' / '+W.ids.length : '')+'</span><span style="display:flex;gap:8px">'+(W.ids[W.i] && !W.hang && (photoKind(W.ids[W.i]) || {}).ok ? '<button class="vbtn" data-a="vFocus" aria-label="'+t('设定重点','Set focus')+'" style="font-size:24px">⌖</button>' : '')+(W.ids[W.i] ? '<button class="vbtn" data-a="vRot" aria-label="'+t('转 90°','Rotate 90°')+'">⟳</button>' : '')+'<button class="vbtn" data-a="vClose" aria-label="'+t('关闭','Close')+'">'+icon('x',24)+'</button></span></div>'+
     '<div class="vsc">'+photoTag(W.ids[W.i], 1600, 'vimg').replace('<img ', '<img data-a="vZoom" style="transform:rotate('+(W.rot||0)+'deg)'+(W.rot===90||W.rot===270 ? ';max-height:94vw;max-width:calc(100vh - 260px)' : '')+'" ').replace(' loading="lazy"', '')+'</div>'+
     rotSaveBar(W)+
     (many ? '<button class="vnav l" data-a="vNav" data-d="-1" aria-label="'+t('上一张','Previous')+'">'+icon('back',24)+'</button><button class="vnav r" data-a="vNav" data-d="1" aria-label="'+t('下一张','Next')+'">'+icon('chev',24)+'</button>' : '')+
@@ -1529,6 +1872,7 @@ function render(){
   const tabs = $('#tabs');
   if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank' || v==='printReturn' || v==='prayer' || v==='printTags' || v==='tagPick' || v==='tagWritten' || v==='hang' || v==='sign') tabs.hidden = true;
   else { tabs.hidden = false; tabs.innerHTML = tabsHtml(TAB_OF[v]); }
+  focusIndex();
   m.innerHTML = (VIEWS[v] || VIEWS.home)();
   if (v==='items') renderItemList();
   if (v==='donations') renderDonList();
@@ -1537,6 +1881,7 @@ function render(){
   if (v==='itemForm') renderCodeBox();
   if (v==='sign') initSigPad();
   updateSlimReg();
+  if (v==='report' && isLead()) focusQueue(Array.prototype.map.call(document.querySelectorAll('.rp img[data-pid]'), function(im){ return im.getAttribute('data-pid'); }));
   const tb = $('#tabs'); document.documentElement.style.setProperty('--tabsH', (tb && !tb.hidden ? tb.offsetHeight : 0)+'px');
   document.title = '供金饰百宝 · ' + (v==='prayer' ? '广大发愿回向文' : t('供养登记','Donations'));
   syncWakeLock();
@@ -2068,29 +2413,30 @@ const VIEWS = {
       (S.rpOptsOpen ? '<button class="rp-sw noprint" role="switch" aria-checked="'+!!S.rpNames+'" data-a="rpNames"><span>'+t('显示供养人名字','Show donor names')+'</span><span class="kn" aria-hidden="true"></span></button>'+
         '<button class="rp-sw noprint" role="switch" aria-checked="'+!!S.rpPics+'" data-a="rpPics"><span>'+t('放供养者照片','Show photos of donors')+'</span><span class="kn" aria-hidden="true"></span></button>'+
         (S.rpPics ? '<p class="sub noprint" style="margin:6px 16px 0">'+t('简要：每份一张；完整：每份最多 '+MAX_RP_DONOR_PICS+' 张。不具名的不放。','Brief: one per record; full: up to '+MAX_RP_DONOR_PICS+'. None for anonymous donors.')+'</p>' : '') : '')+
-      (S.rpPng ? '<div class="pad noprint" style="padding-bottom:0"><div class="note" style="white-space:normal">'+t('图片做好了。按「分享」直接发到 WhatsApp／Telegram，或长按图片保存。','The picture is ready. Tap "Share" to send it to WhatsApp / Telegram, or long-press it to save.')+'</div>'+
+      (S.rpPng && !S.rpAdj ? '<div class="pad noprint" style="padding-bottom:0"><div class="note" style="white-space:normal">'+t('图片做好了。按「分享」直接发到 WhatsApp／Telegram，或长按图片保存。','The picture is ready. Tap "Share" to send it to WhatsApp / Telegram, or long-press it to save.')+'</div>'+
         '<button class="btn gold" style="margin-bottom:10px" data-a="rpShare">📤 '+t('分享图片','Share picture')+'</button><img class="rp-img" src="'+S.rpPng+'" alt=""></div>' : '');
-    const bar = '<div class="rp-bar noprint"><button class="btn" data-a="rpPng"'+(R.dons.length?'':' disabled')+'>🖼 '+t('存成图片','Save as picture')+'</button>'+
+    const bar = S.rpAdj ? '<div class="rp-bar noprint"><button class="btn2" data-a="fReset">↺ '+t('全部还原自动','All back to automatic')+'</button><button class="btn" data-a="fAdj">'+t('完成','Done')+'</button></div>' :
+      '<div class="rp-bar noprint"><button class="btn" data-a="rpPng"'+(R.dons.length?'':' disabled')+'>🖼 '+t('存成图片','Save as picture')+'</button>'+
       '<button class="btn2" data-a="rpText"'+(R.dons.length?'':' disabled')+'>💬 '+t('复制文字','Copy text')+'</button></div>';
     const lines = '<p class="rp-types"><b>'+t('种类：','Types: ')+'</b>'+esc(R.typeLine)+'</p>'+(R.matLine ? '<p class="rp-types"><b>'+t('材质：','Materials: ')+'</b>'+esc(R.matLine)+'</p>' : '')+
       (R.placeLine ? '<p class="rp-types"><b>'+t('存放：','Kept at: ')+'</b>'+esc(R.placeLine)+'</p>' : '');
     const nums = '<div class="rp-nums"><div><b>'+R.dons.length+'</b>'+t('份供养','records')+'</div><div><b>'+R.items.length+'</b>'+t('件供品','items')+'</div></div>';
     if (!R.dons.length) return h + '<div class="empty">'+t('这天没有供养记录。','No records on this day.')+'</div>' + bar;
     if (S.rpMode !== 'full') {
-      h += '<div class="rp"><h2>'+t('供金饰百宝 · ','Item offerings · ')+(one ? t('每日简报','Daily brief') : t('简报','Brief'))+'</h2><p class="d">'+esc(R.title)+t(' · 吉祥宝聚寺',' · BW Monastery')+'</p>'+nums+lines;
+      h += '<div class="rp'+(S.rpAdj?' adj':'')+'"><h2>'+t('供金饰百宝 · ','Item offerings · ')+(one ? t('每日简报','Daily brief') : t('简报','Brief'))+'</h2><p class="d">'+esc(R.title)+t(' · 吉祥宝聚寺',' · BW Monastery')+'</p>'+nums+lines+rpAdjRow(R);
       if (S.rpPics) h += '<div class="rp-sub">'+t('供养者','Donors')+' · '+R.groups.length+'</div><div class="rp-dg">'+R.groups.map(function(g){
-          return '<div>'+(g.pics.length ? photoTag(g.pics[0], 400, '') : '<span class="nopic">'+t('没有照片','No photo')+'</span>')+'<p>'+esc(g.name)+' <span>· '+t(g.items.length+' 件', g.items.length+' items')+'</span></p></div>'; }).join('')+'</div>';
+          return '<div>'+(g.pics.length ? rpPic(g.pics[0], 400, '') : '<span class="nopic">'+t('没有照片','No photo')+'</span>')+'<p>'+esc(g.name)+' <span>· '+t(g.items.length+' 件', g.items.length+' items')+'</span></p></div>'; }).join('')+'</div>';
       else h += '<div class="rp-sub">'+(one ? t('今日供养','Today\'s records') : t('这段时间的供养','Records'))+'</div>'+
         R.groups.map(function(g){ return '<div class="rp-row"><span>'+esc(g.name)+'</span><span>'+t(g.items.length+' 件', g.items.length+' item'+(g.items.length>1?'s':''))+(g.types ? ' · '+esc(g.types) : '')+'</span></div>'; }).join('');
-      h += '<div class="rp-sub">'+t('供品照片','Item photos')+' · '+R.items.length+'</div><div class="rp-th">'+R.items.map(function(i){ return photoTag(i.photos[0], 200, 'th'); }).join('')+'</div>';
+      h += '<div class="rp-sub">'+t('供品照片','Item photos')+' · '+R.items.length+'</div><div class="rp-th">'+R.items.map(function(i){ return rpPic(i.photos[0], S.rpAdj ? 400 : 200, 'th'); }).join('')+'</div>';
       return h + '</div>' + bar;
     }
-    h += '<div class="rp"><h2>'+t('供金饰百宝 · ','Item offerings · ')+(one ? t('每日报告','Daily report') : t('报告','Report'))+'</h2><p class="d">'+esc(R.title)+t(' · 吉祥宝聚寺',' · BW Monastery')+'</p>'+nums+lines;
+    h += '<div class="rp'+(S.rpAdj?' adj':'')+'"><h2>'+t('供金饰百宝 · ','Item offerings · ')+(one ? t('每日报告','Daily report') : t('报告','Report'))+'</h2><p class="d">'+esc(R.title)+t(' · 吉祥宝聚寺',' · BW Monastery')+'</p>'+nums+lines+rpAdjRow(R);
     R.groups.forEach(function(g){
       h += '<div class="rp-don"><div class="h"><b>'+esc(g.name)+'</b>'+g.badge+'</div><p class="m">'+esc(g.meta)+'</p>'+
-        (g.pics.length ? '<p class="rp-dl">'+t('供养者','Donor')+'</p><div class="rp-dp">'+g.pics.map(function(id){ return photoTag(id, 600, ''); }).join('')+'</div>' : '')+
+        (g.pics.length ? '<p class="rp-dl">'+t('供养者','Donor')+'</p><div class="rp-dp">'+g.pics.map(function(id){ return rpPic(id, 600, ''); }).join('')+'</div>' : '')+
         '<div class="rp-grid">'+
-        g.items.map(function(i){ return '<div class="rp-it">'+photoTag(i.photos[0], 400, 'p')+'<div class="t"><div class="n">'+esc(i.name)+(i.weight ? ' · '+esc(i.weight)+' g' : '')+'</div><div class="r">'+esc(i.ref)+'</div></div></div>'; }).join('')+'</div></div>';
+        g.items.map(function(i){ return '<div class="rp-it">'+rpPic(i.photos[0], 400, 'p')+'<div class="t"><div class="n">'+esc(i.name)+(i.weight ? ' · '+esc(i.weight)+' g' : '')+'</div><div class="r">'+esc(i.ref)+'</div></div></div>'; }).join('')+'</div></div>';
     });
     return h + '</div>' + bar;
   },
@@ -2727,6 +3073,7 @@ const VIEWS = {
     if (isLead()) h += '<div class="sec" style="margin-top:14px">'+t('设置','Settings')+'</div>'+
       '<button class="rp-sw setsw" role="switch" aria-checked="'+!!(S.settings||{}).collectorRetype+'" data-a="toggleSetting" data-k="collectorRetype"><span><b>'+t('收集义工也可以改类型／编号','Collectors can change type / number')+'</b><br><span class="sub">'+
         t('只限他们今天登记、还没签名的供品。负责人和管理员一直都可以。','Only on pieces they entered today, before signing. Leads and admins always can.')+'</span></span><span class="kn" aria-hidden="true"></span></button>';
+    if (isLead()) h += focusCard();
     h += '<div class="sec" style="margin-top:14px">'+t('成员','Members')+'</div></div>';
     h += act.concat(off).map(function(m){
       const fixed = m.phone===mineP || (m.role==='admin' && !(isAdmin() && m.hasPin));
@@ -3869,6 +4216,7 @@ function submitItem(){
       receiptPhotoIds: f.docsKnown ? docIds(f, 'receipt') : undefined, certPhotoIds: f.docsKnown ? docIds(f, 'certificate') : undefined });
   }, function(saved, f){
     upsert(S.items, saved); S.items.sort(byRef); saveCache();
+    focusQueue(saved.photos || []);
     if (!f.id) S.lastPiece[saved.donationId] = saved.id;
     // Keep what a collector typed for this session's printed form (the server won't send values back to them)
     if (!f.id) { const ty = S.typed[saved.donationId] = S.typed[saved.donationId] || {}; (ty.values = ty.values || {})[saved.id] = f.value; }
@@ -4447,7 +4795,7 @@ document.addEventListener('click', function(e){
     case 'foldPdf': S.foldPdf = !S.foldPdf; render(); break;
     case 'foldBulk': S.foldBulk = !S.foldBulk; render(); break;
     case 'rpOpts': S.rpOptsOpen = !S.rpOptsOpen; render(); break;
-    case 'openReport': if (isLead()) { S.rpFrom = S.rpTo = todayIso(); S.rpPng = ''; S.rpMode = 'brief'; S.rpNames = false; S.rpPics = false; go('report', {}); } break;
+    case 'openReport': if (isLead()) { S.rpAdj = false; S.rpFrom = S.rpTo = todayIso(); S.rpPng = ''; S.rpMode = 'brief'; S.rpNames = false; S.rpPics = false; go('report', {}); } break;
     case 'rpMode': S.rpMode = el.getAttribute('data-v') === 'full' ? 'full' : 'brief'; S.rpPng = ''; render(); break;
     case 'rpNames': S.rpNames = !S.rpNames; S.rpPng = ''; render(); break;
     case 'rpPics': S.rpPics = !S.rpPics; S.rpPng = ''; render(); break;
@@ -4556,6 +4904,49 @@ document.addEventListener('click', function(e){
     case 'viewGal': if (e.target.closest('.gnav')) break; openViewer(S.galPhotos || [], S.gIdx || 0, false, S.view==='item' ? function(){ return S.params.id; } : null); break;
     case 'viewTile': { const ids = JSON.parse(el.getAttribute('data-ids') || '[]'); openViewer(ids, Number(el.getAttribute('data-i')) || 0); break; }
     case 'vClose': closeViewer(); break;
+    case 'vFocus': if (S.vw) { const pid = S.vw.ids[S.vw.i]; S.vw.fe = { pid: pid, f: (focusOf(pid) || [0.5, 0.5, 1]).slice(0, 3) }; renderViewer(); } break;
+    case 'feTap': focusTap(el, e); break;
+    case 'feZoom': if (S.vw && S.vw.fe) { const E = S.vw.fe, f = focusOf(E.pid) || E.f; focusSet(E.pid, [f[0], f[1], Number(el.getAttribute('data-v')) || 1]); E.dirty = true; renderViewer(); } break;
+    case 'feClose': if (S.vw && S.vw.fe) { const E = S.vw.fe; if (E.dirty && S.fLocal) { delete S.fLocal[E.pid]; fcFitPid(E.pid); } S.vw.fe = null; renderViewer(); } break;
+    case 'feDone': if (S.vw && S.vw.fe) {
+      const E = S.vw.fe; S.vw.fe = null;
+      if (E.dirty) { S.fDirty = S.fDirty || {}; S.fDirty[E.pid] = 1; clearTimeout(fSaveT); focusSaveNow().then(function(){ toast(t('照片重点已存 ✓','Focus saved ✓')); }); }
+      renderViewer();
+    } break;
+    case 'feAuto': if (S.vw && S.vw.fe) {
+      const E = S.vw.fe; el.disabled = true;
+      if (S.fLocal) delete S.fLocal[E.pid];
+      api('setPhotoFocus', S.token, [{ id: E.pid, clear: true }]).then(function(out){
+        applyFocusOut(out); if (S.fq) delete S.fq.tried[E.pid]; focusQueue([E.pid]);
+        if (S.vw) { S.vw.fe = null; renderViewer(); } toast(t('交给 app 自动找 ✓','Back to automatic ✓'));
+      }).catch(function(err){ el.disabled = false; toast(errMsg(err), true); });
+    } break;
+    case 'fAdj':
+      if (S.rpAdj) { clearTimeout(fSaveT); focusSaveNow(); S.rpPng = ''; }
+      S.rpAdj = !S.rpAdj; render(); break;
+    case 'fZoom': {
+      const pid = el.getAttribute('data-p'), f = (focusOf(pid) || [0.5, 0.5, 1]).slice(0, 3), up = el.getAttribute('data-v') === '1';
+      const z = Math.round(clamp01(f[2] * (up ? 1.3 : 1 / 1.3), 1, 4) * 100) / 100;
+      const img = document.querySelector('.rp img[data-pid="'+pid+'"]');
+      focusSet(pid, img ? focusClampFor(img, [f[0], f[1], z]) : [f[0], f[1], z]); focusSaveSoon(pid);
+      const wrap = el.closest('.fz'); if (wrap) { wrap.children[0].disabled = z <= 1.001; wrap.children[1].disabled = z >= 3.99; }
+      break;
+    }
+    case 'fReset': {
+      const pids = Array.prototype.map.call(document.querySelectorAll('.rp img[data-pid]'), function(im){ return im.getAttribute('data-pid'); })
+        .filter(function(p, k, a){ const f = focusOf(p); return a.indexOf(p) === k && f && f[3] === 'h'; });
+      if (!pids.length) { toast(t('没有自己调过的照片。','No photos were adjusted by hand.')); break; }
+      armOrRun(el, t('再点一次：'+pids.length+' 张还原','Tap again: reset '+pids.length), function(){
+        el.disabled = true; clearTimeout(fSaveT); S.fDirty = {};
+        pids.forEach(function(p){ if (S.fLocal) delete S.fLocal[p]; });
+        api('setPhotoFocus', S.token, pids.map(function(p){ return { id: p, clear: true }; })).then(function(out){
+          applyFocusOut(out); pids.forEach(function(p){ if (S.fq) delete S.fq.tried[p]; });
+          S.rpPng = ''; render(); toast(t('已还原 '+pids.length+' 张 ✓','Reset '+pids.length+' ✓'));
+        }).catch(function(err){ el.disabled = false; toast(errMsg(err), true); });
+      });
+      break;
+    }
+    case 'fqAll': { const n = focusQueue(allFocusPhotos()); el.remove(); focusProgress(); if (!n) toast(t('没有要找的照片。','Nothing to do.')); break; }
     case 'vRot': if (S.vw) { S.vw.rot = ((S.vw.rot || 0) + 90) % 360; renderViewer(); } break;
     case 'vRotNo': if (S.vw) { S.vw.rot = 0; renderViewer(); } break;
     case 'vRotSave': saveRotation(); break;
