@@ -145,7 +145,7 @@
   .duo{display:flex;gap:8px;margin:-4px 0 14px}.duo button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 8px;font:inherit;font-size:16px;font-weight:700;color:var(--ink);cursor:pointer}
   .lastbar{display:flex;align-items:center;gap:8px;background:var(--navy);border-radius:14px;padding:6px 8px 6px 4px;margin:0 0 14px}
   .lastbar .lnum{flex:1;min-width:0;display:flex;align-items:center;gap:4px;background:none;border:0;color:#fff;font:inherit;font-size:16px;white-space:nowrap;overflow:hidden;padding:6px 8px;cursor:pointer;text-align:left}
-  .lastbar .gd{color:var(--gold)}.lastbar b{font-size:17px}.lastbar .v{width:1px;height:22px;background:#3a4560;margin:0 3px;flex:none}
+  .lastbar .gd{color:var(--gold);margin-right:4px}.lastbar b{font-size:17px}.lastbar .v{width:1px;height:22px;background:#3a4560;margin:0 3px;flex:none}
   .lastbar .rpb{flex:none;background:var(--gold);color:var(--navy);border:0;border-radius:10px;padding:7px 10px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
   .tcard{background:var(--card);border:1.5px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
   .trow{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:16px;color:var(--ink);text-align:left;cursor:pointer}
@@ -1663,7 +1663,7 @@ function lastBar(){
   const ds = S.donations.filter(function(d){ return d.dateIso === last; });
   const n = ds.reduce(function(a, d){ return a + piecesOf(d.id).length; }, 0);
   const lab = last === today ? t('今日','Today') : t('上次 ','Last ')+(last ? isoDmy(last).slice(0,5) : '');
-  return '<div class="lastbar"><button class="lnum" data-a="openStats"><span class="gd">'+lab+'</span><b>'+ds.length+'</b>'+t('份','rec.')+' <b>'+n+'</b>'+t('件','items')+
+  return '<div class="lastbar"><button class="lnum" data-a="openStats"><span class="gd">'+lab+'</span><b>'+ds.length+'</b>'+t('人','ppl')+' <b>'+n+'</b>'+t('件','items')+
     '<span class="v"></span><span class="gd">'+t('累计','Total')+'</span><b>'+S.items.length+'</b>'+t('件','items')+'</button>'+
     '<button class="rpb" data-a="openReport">'+t('报告','Report')+'›</button></div>';
 }
