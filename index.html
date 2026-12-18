@@ -124,6 +124,10 @@
   /* zoomed photos are scaled up and clipped back: keep the page from growing sideways */
   #main{overflow-x:clip}.rp-th,.rp-dg,.rp-dp,.rp-grid{overflow:clip}
   .rp-adjrow{display:flex;justify-content:flex-end;margin:10px 0 0}
+  .rp-range{display:flex;gap:8px;align-items:center;padding:12px 16px 0}.rp-range b{color:var(--muted);font-weight:400}
+  .rp-range label{flex:1;min-width:0;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:6px 10px}
+  .rp-range label span{display:block;color:var(--muted);font-size:16px}
+  .rp-range input{display:block;width:100%;border:0;background:none;font:inherit;font-size:16px;padding:2px 0;color:var(--ink)}
   .fpill{border:1.5px solid var(--green);color:var(--green);background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
   .fpill.on{background:var(--green);color:#fff}
   .rp-adjtip{background:var(--navy);color:#fff;border-radius:12px;padding:10px 12px;line-height:1.5;margin:8px 0 4px}.rp-adjtip b{color:var(--gold)}
@@ -1359,8 +1363,20 @@ function rmDonorPic(did, pid){
     upsert(S.donations, saved); saveCache(); modalClose(); render(); toast(t('照片已删除','Photo deleted'));
   }).catch(function(err){ modalClose(); toast(errMsg(err), true); });
 }
+function rpRangeMode(){ const m = S.rpRange || 'day'; return m === 'custom' ? m : (S.rpFrom && S.rpTo && S.rpFrom !== S.rpTo ? m : 'day'); }
+function isoAdd(iso, days){ return new Date(Date.parse(iso+'T00:00:00Z') + days*86400000).toISOString().slice(0,10); }
 function reportData(){
-  const from = S.rpFrom || todayIso(), to = S.rpTo || from;
+  let from = S.rpFrom || todayIso(), to = S.rpTo || from, note = '';
+  // 7 天 / 全部: start and end on days that actually have records
+  const mode = rpRangeMode();
+  if (mode === 'week' || mode === 'all') {
+    const ds = S.donations.map(function(d){ return d.dateIso; }).filter(function(x){ return x && x >= from && x <= to; }).sort();
+    if (ds.length) {
+      if (ds[0] > from && mode === 'week') note = t(isoDmy(from).slice(0,5)+(isoAdd(ds[0],-1) > from ? '–'+isoDmy(isoAdd(ds[0],-1)).slice(0,5) : '')+' 没有供养，所以从 '+isoDmy(ds[0]).slice(0,5)+' 开始写。',
+        'No records before '+isoDmy(ds[0]).slice(0,5)+', so it starts there.');
+      from = ds[0]; to = ds[ds.length-1];
+    }
+  }
   const dons = S.donations.filter(function(d){ return d.dateIso >= from && d.dateIso <= to; })
     .sort(function(a,b){ return (a.dateIso||'').localeCompare(b.dateIso||'') || piecesOf(b.id).length - piecesOf(a.id).length; });
   const items = []; dons.forEach(function(d){ piecesOf(d.id).forEach(function(i){ items.push(i); }); });
@@ -1383,8 +1399,9 @@ function reportData(){
       badge: status[0]==='bad' ? '' : '<span class="sbadge '+status[0]+'">'+status[1]+'</span>',
       meta: [from!==to ? isoDmy(d.dateIso) : '', pieceCount(its.length), d.receivedBy ? t('接收 ','Rcvd ')+d.receivedBy : '', d.witness ? t('见证 ','Witness ')+d.witness : ''].filter(Boolean).join(' · ') };
   });
-  const title = from===to ? isoDmy(from)+'（'+wdName(from)+'）' : isoDmy(from)+' – '+isoDmy(to);
-  return { from: from, to: to, dons: dons, items: items, typeLine: typeLine, matLine: matLine, placeLine: placeLine, handed: handed, groups: groups, title: title };
+  const title = from===to ? isoDmy(from)+'（'+wdName(from)+'）' : (from.slice(0,4) === to.slice(0,4) ? isoDmy(from).slice(0,5) : isoDmy(from))+' – '+isoDmy(to);
+  const days = Math.round((Date.parse(to+'T00:00:00Z') - Date.parse(from+'T00:00:00Z')) / 86400000) + 1;
+  return { from: from, to: to, days: days, note: note, dons: dons, items: items, typeLine: typeLine, matLine: matLine, placeLine: placeLine, handed: handed, groups: groups, title: title };
 }
 function reportText(){
   const R = reportData();
@@ -2412,13 +2429,16 @@ const VIEWS = {
   report: function(){
     if (!isLead()) return VIEWS.home();
     const R = reportData(), one = R.from===R.to, tdy = todayIso();
-    let h = topBar(t('每日报告','Daily report'), {k: R.title})+
-      '<div class="rp-date-row noprint">'+
-        (one ? '<button class="chip" data-a="rpDay" data-v="prev" aria-label="'+t('前一天','Day before')+'">‹</button>' : '')+
+    const rm = rpRangeMode(), rseg = function(v, label){ return '<button data-a="rpRange" data-v="'+v+'" class="'+(rm===v?'on':'')+'" aria-pressed="'+(rm===v)+'">'+label+'</button>'; };
+    let h = topBar(one ? t('每日报告','Daily report') : t('报告','Report'), {k: R.title})+
+      '<div class="rp-seg noprint" role="group" aria-label="'+t('日期','Dates')+'">'+rseg('day', t('今天','Today'))+rseg('week', t('7 天','7 days'))+rseg('all', t('全部','All'))+rseg('custom', t('自选','Pick'))+'</div>'+
+      (rm === 'day' ? '<div class="rp-date-row noprint">'+
+        '<button class="chip" data-a="rpDay" data-v="prev" aria-label="'+t('前一天','Day before')+'">‹</button>'+
         '<input class="in rp-date" id="rpDateIn" type="date" value="'+esc(R.to)+'" max="'+tdy+'" aria-label="'+t('选日期','Pick a date')+'">'+
-        (one && R.from < tdy ? '<button class="chip" data-a="rpDay" data-v="next" aria-label="'+t('后一天','Day after')+'">›</button>' : '')+
-        (one && R.from !== tdy ? '<button class="chip" data-a="rpDay" data-v="today">'+t('今天','Today')+'</button>' : '')+
-        '<button class="chip'+(!one ? ' on' : '')+'" data-a="rpDay" data-v="week">'+t('7 天','7 days')+'</button></div>'+
+        (R.from < tdy ? '<button class="chip" data-a="rpDay" data-v="next" aria-label="'+t('后一天','Day after')+'">›</button>' : '')+'</div>'
+      : rm === 'custom' ? '<div class="rp-range noprint"><label><span>'+t('从','From')+'</span><input id="rpFromIn" type="date" value="'+esc(R.from)+'" max="'+tdy+'"></label><b>–</b>'+
+        '<label><span>'+t('到','To')+'</span><input id="rpToIn" type="date" value="'+esc(R.to)+'" max="'+tdy+'"></label></div>' : '')+
+      (R.note ? '<div class="pad noprint" style="padding-bottom:0"><div class="note" style="white-space:normal;margin:0">'+esc(R.note)+'</div></div>' : '')+
       '<div class="rp-seg noprint" role="group" aria-label="'+t('报告长短','Report length')+'"><button data-a="rpMode" data-v="brief" class="'+(S.rpMode!=='full'?'on':'')+'" aria-pressed="'+(S.rpMode!=='full')+'">'+t('简要','Brief')+'</button><button data-a="rpMode" data-v="full" class="'+(S.rpMode==='full'?'on':'')+'" aria-pressed="'+(S.rpMode==='full')+'">'+t('完整（附照片）','Full (with photos)')+'</button></div>'+
       '<button class="rp-opts noprint" data-a="rpOpts" aria-expanded="'+!!S.rpOptsOpen+'">'+t('选项','Options')+'<span>'+t('名字 ','Names ')+(S.rpNames?t('开','on'):t('关','off'))+' · '+t('供养者照片 ','Donor photos ')+(S.rpPics?t('开','on'):t('关','off'))+' '+(S.rpOptsOpen?'⌃':'›')+'</span></button>'+
       (S.rpOptsOpen ? '<button class="rp-sw noprint" role="switch" aria-checked="'+!!S.rpNames+'" data-a="rpNames"><span>'+t('显示供养人名字','Show donor names')+'</span><span class="kn" aria-hidden="true"></span></button>'+
@@ -2432,9 +2452,9 @@ const VIEWS = {
     const lines = '<p class="rp-types"><b>'+t('种类：','Types: ')+'</b>'+esc(R.typeLine)+'</p>'+(R.matLine ? '<p class="rp-types"><b>'+t('材质：','Materials: ')+'</b>'+esc(R.matLine)+'</p>' : '')+
       (R.placeLine ? '<p class="rp-types"><b>'+t('存放：','Kept at: ')+'</b>'+esc(R.placeLine)+'</p>' : '');
     const nums = '<div class="rp-nums"><div><b>'+R.dons.length+'</b>'+t('份供养','records')+'</div><div><b>'+R.items.length+'</b>'+t('件供品','items')+'</div></div>';
-    if (!R.dons.length) return h + '<div class="empty">'+t('这天没有供养记录。','No records on this day.')+'</div>' + bar;
+    if (!R.dons.length) return h + '<div class="empty">'+(one ? t('这天没有供养记录。','No records on this day.') : t('这段时间没有供养记录。','No records in these dates.'))+'</div>' + bar;
     if (S.rpMode !== 'full') {
-      h += '<div class="rp'+(S.rpAdj?' adj':'')+'"><h2>'+t('供金饰百宝 · ','Item offerings · ')+(one ? t('每日简报','Daily brief') : t('简报','Brief'))+'</h2><p class="d">'+esc(R.title)+t(' · 吉祥宝聚寺',' · BW Monastery')+'</p>'+nums+lines+rpAdjRow(R);
+      h += '<div class="rp'+(S.rpAdj?' adj':'')+'"><h2>'+t('供金饰百宝 · ','Item offerings · ')+(one ? t('每日简报','Daily brief') : t('简报','Brief'))+'</h2><p class="d">'+esc(R.title)+(one ? '' : t(' · '+R.days+' 天',' · '+R.days+' days'))+t(' · 吉祥宝聚寺',' · BW Monastery')+'</p>'+nums+lines+rpAdjRow(R);
       if (S.rpPics) h += '<div class="rp-sub">'+t('供养者','Donors')+' · '+R.groups.length+'</div><div class="rp-dg">'+R.groups.map(function(g){
           return '<div>'+(g.pics.length ? rpPic(g.pics[0], 400, '') : '<span class="nopic">'+t('没有照片','No photo')+'</span>')+'<p>'+esc(g.name)+' <span>· '+t(g.items.length+' 件', g.items.length+' items')+'</span></p></div>'; }).join('')+'</div>';
       else h += '<div class="rp-sub">'+(one ? t('今日供养','Today\'s records') : t('这段时间的供养','Records'))+'</div>'+
@@ -2442,7 +2462,7 @@ const VIEWS = {
       h += '<div class="rp-sub">'+t('供品照片','Item photos')+' · '+R.items.length+'</div><div class="rp-th">'+R.items.map(function(i){ return rpPic(i.photos[0], S.rpAdj ? 400 : 200, 'th'); }).join('')+'</div>';
       return h + '</div>' + bar;
     }
-    h += '<div class="rp'+(S.rpAdj?' adj':'')+'"><h2>'+t('供金饰百宝 · ','Item offerings · ')+(one ? t('每日报告','Daily report') : t('报告','Report'))+'</h2><p class="d">'+esc(R.title)+t(' · 吉祥宝聚寺',' · BW Monastery')+'</p>'+nums+lines+rpAdjRow(R);
+    h += '<div class="rp'+(S.rpAdj?' adj':'')+'"><h2>'+t('供金饰百宝 · ','Item offerings · ')+(one ? t('每日报告','Daily report') : t('报告','Report'))+'</h2><p class="d">'+esc(R.title)+(one ? '' : t(' · '+R.days+' 天',' · '+R.days+' days'))+t(' · 吉祥宝聚寺',' · BW Monastery')+'</p>'+nums+lines+rpAdjRow(R);
     R.groups.forEach(function(g){
       h += '<div class="rp-don"><div class="h"><b>'+esc(g.name)+'</b>'+g.badge+'</div><p class="m">'+esc(g.meta)+'</p>'+
         (g.pics.length ? '<p class="rp-dl">'+t('供养者','Donor')+'</p><div class="rp-dp">'+g.pics.map(function(id){ return rpPic(id, 600, ''); }).join('')+'</div>' : '')+
@@ -4806,14 +4826,20 @@ document.addEventListener('click', function(e){
     case 'foldPdf': S.foldPdf = !S.foldPdf; render(); break;
     case 'foldBulk': S.foldBulk = !S.foldBulk; render(); break;
     case 'rpOpts': S.rpOptsOpen = !S.rpOptsOpen; render(); break;
-    case 'openReport': if (isLead()) { S.rpAdj = false; S.rpFrom = S.rpTo = todayIso(); S.rpPng = ''; S.rpMode = 'brief'; S.rpNames = false; S.rpPics = false; go('report', {}); } break;
+    case 'openReport': if (isLead()) { S.rpAdj = false; S.rpRange = 'day'; S.rpFrom = S.rpTo = todayIso(); S.rpPng = ''; S.rpMode = 'brief'; S.rpNames = false; S.rpPics = false; go('report', {}); } break;
     case 'rpMode': S.rpMode = el.getAttribute('data-v') === 'full' ? 'full' : 'brief'; S.rpPng = ''; render(); break;
     case 'rpNames': S.rpNames = !S.rpNames; S.rpPng = ''; render(); break;
     case 'rpPics': S.rpPics = !S.rpPics; S.rpPng = ''; render(); break;
     case 'addDonorPic': openDonorPicAdd(el.getAttribute('data-id')); break;
     case 'rmDonorPic': askRmDonorPic(el.getAttribute('data-id'), el.getAttribute('data-p')); break;
     case 'rmDonorPicGo': rmDonorPic(el.getAttribute('data-id'), el.getAttribute('data-p')); break;
-    case 'rpDay': { const k = el.getAttribute('data-v'), tdy = todayIso();
+    case 'rpRange': { const k = el.getAttribute('data-v'), tdy = todayIso(), R0 = reportData();
+      if (k === 'week') { S.rpTo = tdy; S.rpFrom = isoAdd(tdy, -6); }
+      else if (k === 'all') { S.rpTo = tdy; S.rpFrom = '2000-01-01'; }
+      else if (k === 'custom') { S.rpFrom = R0.from; S.rpTo = R0.to; }
+      else { S.rpFrom = S.rpTo = tdy; }
+      S.rpRange = k; S.rpPng = ''; render(); break; }
+    case 'rpDay': { const k = el.getAttribute('data-v'), tdy = todayIso(); S.rpRange = 'day';
       if (k==='today') S.rpFrom = S.rpTo = tdy;
       else if (k==='prev' || k==='next') { const d0 = Date.parse(S.rpFrom+'T00:00:00Z') + (k==='prev' ? -1 : 1) * 86400000; S.rpFrom = S.rpTo = new Date(d0).toISOString().slice(0,10); }
       else if (k==='week') { S.rpTo = tdy; S.rpFrom = new Date(Date.parse(tdy+'T00:00:00Z') - 6*86400000).toISOString().slice(0,10); }
@@ -5005,7 +5031,11 @@ document.addEventListener('input', function(e){
   if (tg.id==='donSearchIn') { S.donSearch = tg.value; renderDonList(); return; }
   if (tg.id==='hangJumpIn') { const v = tg.value.replace(/\s+/g,''); if (/^\d{3,}$/.test(v)) hangJump(v); return; }
   if (tg.id==='tpSearchIn' && S.form && S.form.form==='tagpick') { S.form.q = tg.value; const l = $('#tpList'); if (l && S.tagPool) l.innerHTML = tagPickListHtml(); return; }
-  if (tg.id==='rpDateIn') { if (tg.value) { S.rpFrom = S.rpTo = tg.value; S.rpPng = ''; render(); } return; }
+  if (tg.id==='rpDateIn') { if (tg.value) { S.rpRange = 'day'; S.rpFrom = S.rpTo = tg.value; S.rpPng = ''; render(); } return; }
+  if (tg.id==='rpFromIn' || tg.id==='rpToIn') {
+    if (tg.value) { if (tg.id==='rpFromIn') S.rpFrom = tg.value; else S.rpTo = tg.value; if (S.rpFrom > S.rpTo) { const x = S.rpFrom; S.rpFrom = S.rpTo; S.rpTo = x; } S.rpRange = 'custom'; S.rpPng = ''; render(); }
+    return;
+  }
   if (tg.classList && tg.classList.contains('pin')) { const v = tg.value.replace(/\D/g,'').slice(0,6); if (v !== tg.value) tg.value = v; return; }
   if (tg.id==='cName' && !S.codeTouched) {
     const letters = tg.value.replace(/[^A-Za-z]/g,'').toUpperCase().slice(0,2);
