@@ -115,6 +115,12 @@
   .tpbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1.5px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));max-width:var(--maxw,560px);margin:0 auto}
   .tpbar .btn{margin:0;width:100%}.tpbar .btn[disabled]{opacity:.45}
   .tpcount{display:flex;justify-content:space-between;font-size:16px;color:var(--muted);margin-bottom:8px}
+  .twhd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 2px 8px;font-size:16px;color:var(--muted)}.twhd:first-child{margin-top:0}
+  .twt{position:relative;display:block;width:100%;max-width:420px;margin:0 0 10px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .twt .tagbig{transition:opacity .15s}.twt.off .tagbig{opacity:.4;filter:grayscale(.6)}
+  .twt .twc{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:9px;border:2px solid var(--green);background:#fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700}
+  .twt:not(.off) .twc{background:var(--green)}
+  .twlinks{display:flex;gap:14px}.twlinks .link{font-size:16px}
   .tagprev{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
   /* 供养牌 layout, in tag millimetres (--u): 1mm when printed, scaled to the card width on screen */
   .tagbig{position:relative;width:100%;max-width:420px;aspect-ratio:45/25;background:center/100% 100% no-repeat;border-radius:4px;container-type:inline-size;--u:calc(100cqw / 45)}
@@ -1521,7 +1527,7 @@ function signOut(){
 function render(){
   const v = S.view, m = $('#main');
   const tabs = $('#tabs');
-  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank' || v==='printReturn' || v==='prayer' || v==='printTags' || v==='tagPick' || v==='hang' || v==='sign') tabs.hidden = true;
+  if (OPEN_VIEWS.indexOf(v) >= 0 || v==='printForm' || v==='printBlank' || v==='printReturn' || v==='prayer' || v==='printTags' || v==='tagPick' || v==='tagWritten' || v==='hang' || v==='sign') tabs.hidden = true;
   else { tabs.hidden = false; tabs.innerHTML = tabsHtml(TAB_OF[v]); }
   m.innerHTML = (VIEWS[v] || VIEWS.home)();
   if (v==='items') renderItemList();
@@ -1677,6 +1683,26 @@ function zhName(n){ const z = String(n||'').replace(/\s*[A-Za-z][A-Za-z0-9\s\/&(
 function mainTypes(its, k){
   const c = {}; its.forEach(function(i){ c[i.type] = (c[i.type]||0) + 1; });
   return Object.keys(c).sort(function(a,b){ return c[b]-c[a]; }).slice(0, k||3).map(function(x){ return zhName(codeName('Type', x)); }).join('、');
+}
+function twSelIds(){ const W = S.tw; return W ? W.ids.filter(function(id){ return W.sel[id]; }) : []; }
+function twCountText(list){ return t('选了 '+twSelIds().length+' / '+list.length+' 张', twSelIds().length+' of '+list.length+' ticked'); }
+function twBarHtml(list){
+  const n = twSelIds().length;
+  return '<div class="tpcount"><span>'+t('选了 <b>'+n+'</b> 张','<b>'+n+'</b> ticked')+'</span><span class="twlinks">'+
+    '<button type="button" class="link" data-a="twAll" data-v="1">'+t('全选','All')+'</button><button type="button" class="link" data-a="twAll" data-v="">'+t('全不选','None')+'</button></span></div>'+
+    '<div class="pbar"><button type="button" class="btn" data-a="twMark"'+(n?'':' disabled')+'>✍ '+t('标记手写（'+n+'）','Mark handwritten ('+n+')')+'</button>'+
+    '<button type="button" class="btn2" data-a="twPrint"'+(n?'':' disabled')+'>🖨 '+t('只印这 '+n+' 张','Print these '+n)+'</button></div>';
+}
+function refreshTagWritten(){
+  const W = S.tw; if (!W) return;
+  const list = W.ids.map(tagItem).filter(Boolean);
+  Array.prototype.forEach.call(document.querySelectorAll('.twt'), function(b){
+    const on = !!W.sel[b.getAttribute('data-id')];
+    b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const k = document.querySelector('.top .k'), bar = $('#twBar');
+  if (k) k.textContent = twCountText(list);
+  if (bar) bar.innerHTML = twBarHtml(list);
 }
 function tagPickBtn(){ return '<button class="btn2 tpopen" data-a="openTagPick">🏷 '+t('选几份一起印供养牌','Print tags for several records')+'</button>'; }
 function tagListFor(p){
@@ -2454,11 +2480,30 @@ const VIEWS = {
         'Use <b>240gsm shimmer paper</b> ('+sz+'). When printing, choose "Actual size" or 100%, not "Fit to page". Each tag is 4.5 × 2.5 cm; cut along the marks.')+'</div>'+
       (function(){ const redo = list.filter(function(i){ return i.tagPrinted; }).length;
         return redo ? '<div class="note" style="white-space:normal;margin-top:-4px">'+t((redo===list.length?'这 '+redo+' 张':'其中 '+redo+' 张')+'之前已经印过或手写过，这次是<b>重印</b>。', redo+' of these were printed or handwritten before; this is a <b>reprint</b>.')+'</div>' : ''; })()+
-      '<button class="btn" style="width:100%;margin:0 0 10px" data-a="openHang" data-v="tags">🏷 '+t('开始挂牌（一件一件对照）','Start tagging (one piece at a time)')+'</button>'+
-      '<button class="btn2" style="width:100%;margin:0 0 6px" data-a="markTagsWritten">✍ '+t('已经手写了，不用印 · 标记完成','Already handwritten · mark as done')+'</button>'+
+      '<div class="pbar" style="margin:0 0 6px"><button class="btn" data-a="openHang" data-v="tags">🏷 '+t('一件件挂牌','Tag one by one')+'</button>'+
+      '<button class="btn2" data-a="openTagWritten">✍ '+t('已经手写了','Handwritten')+'</button></div>'+
+      '<p class="sub" style="margin:0 0 10px">'+t('「已经手写了」：先全勾，再取消还没写的。','"Handwritten": all ticked; untick any not written yet.')+'</p>'+
       '<p class="sub" style="margin:0 0 4px">'+t('下面是放大的样子，方便看清楚；印出来是 4.5 × 2.5 厘米。','Shown larger here so it\'s easy to check; it prints at 4.5 × 2.5 cm.')+'</p>'+
       '<div class="tagprev">'+list.map(function(it){ return tagHtml(it, 'tagbig'); }).join('')+'</div></div>'+
       '<div class="tagsheets">'+tagSheets(list)+'</div>';
+  },
+
+  // Which of these tags were handwritten? All ticked to start; untick the ones not written yet.
+  tagWritten: function(){
+    const W = S.tw; if (!W) return VIEWS.home();
+    const list = W.ids.map(tagItem).filter(Boolean);
+    let h = topBar(t('哪几张手写了？','Which are handwritten?'), {k: twCountText(list)})+'<div class="pad" style="padding-bottom:170px">';
+    const groups = [], by = {};
+    list.forEach(function(i){ if (!by[i.donationId]) { by[i.donationId] = []; groups.push(i.donationId); } by[i.donationId].push(i); });
+    groups.forEach(function(did){
+      const its = by[did];
+      h += '<div class="twhd"><span>'+esc(tagName(tagDon(did)))+' · '+t(its.length+' 张', its.length+' tag'+(its.length>1?'s':''))+'</span>'+
+        (groups.length > 1 && its.length > 1 ? '<button type="button" class="link" data-a="twDon" data-id="'+esc(did)+'">'+t('全勾这份','Tick this record')+'</button>' : '')+'</div>';
+      its.forEach(function(i){
+        h += '<button type="button" class="twt'+(W.sel[i.id]?'':' off')+'" data-a="twTog" data-id="'+esc(i.id)+'" aria-pressed="'+(W.sel[i.id]?'true':'false')+'">'+tagHtml(i, 'tagbig')+'<i class="twc">✓</i></button>';
+      });
+    });
+    return h + '</div><div class="tpbar" id="twBar">'+twBarHtml(list)+'</div>';
   },
 
   handMany: function(){
@@ -4184,6 +4229,30 @@ document.addEventListener('click', function(e){
     case 'tpNext': {
       const ids = tagPickSel().ids; if (!ids.length) break;
       go('printTags', {ids: ids, pick: 1}); break;
+    }
+    case 'openTagWritten': {
+      const ids = tagListFor(S.params).map(function(i){ return i.id; });
+      if (!ids.length) break;
+      const sel = {}; ids.forEach(function(id){ sel[id] = true; });
+      S.tw = { ids: ids, sel: sel };
+      go('tagWritten', {}); break;
+    }
+    case 'twTog': { const W = S.tw; if (!W) break; W.sel[id] = !W.sel[id]; refreshTagWritten(); break; }
+    case 'twDon': {
+      const W = S.tw; if (!W) break;
+      W.ids.forEach(function(x){ const i = tagItem(x); if (i && i.donationId === id) W.sel[x] = true; });
+      refreshTagWritten(); break;
+    }
+    case 'twAll': { const W = S.tw; if (!W) break; const on = !!el.getAttribute('data-v'); W.ids.forEach(function(x){ W.sel[x] = on; }); refreshTagWritten(); break; }
+    case 'twPrint': { const ids = twSelIds(); if (!ids.length) break; go('printTags', {ids: ids, pick: 1}, {replace: true}); break; }
+    case 'twMark': {
+      const ids = twSelIds(); if (!ids.length) break;
+      el.disabled = true;
+      api('markTagsPrinted', S.token, ids, 'Write').then(function(out){
+        applyTagOut(out); S.tw = null;
+        toast(t('已标记：'+(out||[]).length+' 张手写','Marked '+(out||[]).length+' as handwritten')); back();
+      }).catch(function(err){ el.disabled = false; toast(errMsg(err), true); });
+      break;
     }
     case 'markTagsWritten': {
       const ids = tagListFor(S.params).map(function(i){ return i.id; });
