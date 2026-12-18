@@ -129,6 +129,7 @@
   .rp-adjtip{background:var(--navy);color:#fff;border-radius:12px;padding:10px 12px;line-height:1.5;margin:8px 0 4px}.rp-adjtip b{color:var(--gold)}
   .rp.adj .rp-th,.rp.adj .rp-dp{grid-template-columns:repeat(3,1fr);gap:6px}
   .fa{position:relative;display:block;border-radius:10px}
+  .rp img[data-a=rpView]{cursor:zoom-in}
   .rp.adj .fa::after{content:'';position:absolute;inset:0;border:2px dashed var(--gold);border-radius:10px;pointer-events:none;z-index:2}
   .rp.adj .fa.drag::after{border:3px solid var(--green)}
   .rp.adj img[data-pid]{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none}
@@ -1180,7 +1181,8 @@ document.addEventListener('pointercancel', fDragEnd);
 // In the report: the photo, and while adjusting, a frame with − / + on it
 function rpPic(pid, size, cls){
   const tag = photoTag(pid, size, cls);
-  if (!S.rpAdj || !pid) return tag;
+  if (!pid) return tag;
+  if (!S.rpAdj) return tag.replace('<img ', '<img data-a="rpView" ');
   const pk = photoKind(pid); if (!pk || !pk.ok) return tag;
   const z = (focusOf(pid) || [0, 0, 1])[2];
   return '<span class="fa">'+tag+'<span class="fz"><button type="button" data-a="fZoom" data-p="'+esc(pid)+'" data-v="-1" aria-label="'+t('缩小','Zoom out')+'"'+(z <= 1.001 ? ' disabled' : '')+'>−</button>'+
@@ -1599,10 +1601,14 @@ function openViewer(ids, i, hang, itemOf){
   renderViewer();
 }
 // ⟳: turn a photo to look at it; whoever can handle the piece may also keep the new direction for everyone
+function rotDonorOf(pid){
+  const d = (S.donations || []).filter(function(x){ return (x.donorPhotos || []).some(function(p){ return p.id === pid; }); })[0];
+  return d && (isLead() || (d.donorPhotos || []).some(function(p){ return p.id === pid && p.del; })) ? d : null;
+}
 function rotSaveBar(W){
   if (!W.rot) return '';
   const iid = W.itemOf && W.itemOf(W.i), it = iid && itemById(iid);
-  if (!it || !canHandleItem(it) || (it.photos||[]).indexOf(W.ids[W.i]) < 0) return '';
+  if (!(it && canHandleItem(it) && (it.photos||[]).indexOf(W.ids[W.i]) >= 0) && !rotDonorOf(W.ids[W.i])) return '';
   return '<div class="vsave"><b>'+t('转好了','Turned')+'</b> '+t('存起来，大家以后看到的都是正的。','Save it so everyone sees it the right way up.')+
     '<div class="two" style="margin-top:8px"><button class="btn" data-a="vRotSave">'+t('存这个方向','Save this direction')+'</button><button class="btn2" data-a="vRotNo">'+t('只是看看','Just looking')+'</button></div></div>';
 }
@@ -1620,15 +1626,20 @@ function rotateData(src, deg){
 }
 function saveRotation(){
   const W = S.vw; if (!W || !W.rot) return;
-  const oldId = W.ids[W.i], iid = W.itemOf && W.itemOf(W.i), deg = W.rot;
+  const oldId = W.ids[W.i], deg = W.rot, it0 = W.itemOf && itemById(W.itemOf(W.i));
+  const iid = it0 && (it0.photos || []).indexOf(oldId) >= 0 ? it0.id : '', dd = iid ? null : rotDonorOf(oldId);
+  if (!iid && !dd) return;
   modalSaving(t('保存中…','Saving…'));
   photoData(oldId).then(function(d){ if (!d) throw new Error('PHOTO_INVALID'); return rotateData(d, deg); }).then(function(nd){
-    return api('uploadPhoto', S.token, nd, 'photo').then(function(newId){
+    return api('uploadPhoto', S.token, nd, iid ? 'photo' : 'donor').then(function(newId){
       S.photoCache[newId] = nd;
-      return api('replaceItemPhoto', S.token, iid, oldId, newId).then(function(saved){ return {saved: saved, newId: newId}; });
+      return (iid ? api('replaceItemPhoto', S.token, iid, oldId, newId, deg) : api('replaceDonorPhoto', S.token, dd.id, oldId, newId, deg))
+        .then(function(saved){ return {saved: saved, newId: newId}; });
     });
   }).then(function(r){
-    upsert(S.items, r.saved); S.items.sort(byRef); saveCache(); modalClose();
+    if (iid) { upsert(S.items, r.saved); S.items.sort(byRef); } else upsert(S.donations, r.saved);
+    if (S.fLocal) delete S.fLocal[oldId];
+    focusIndex(); saveCache(); modalClose(); S.rpPng = ''; render();
     if (S.vw === W) { W.ids[W.i] = r.newId; W.rot = 0; renderViewer(); }
     focusQueue([r.newId]);
     toast(t('照片方向已存 ✓','Photo direction saved ✓'));
@@ -2394,7 +2405,7 @@ const VIEWS = {
     if (rows.length) h += '<div class="sec">'+t('需要处理','Needs attention')+'</div><div class="tcard">'+rows.join('')+'</div>';
     h += tagPickBtn();
     h += '<div class="sec" style="margin-top:14px">'+t('最近的供养记录','Recent records')+(S.donations.length?'<button class="link" data-a="tab" data-t="donations">'+t('全部','All')+' ›</button>':'')+'</div></div>';
-    h += S.donations.length ? S.donations.slice(0,5).map(donRow).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有供养记录。点上面的按钮开始。','No records yet. Tap the button above to start.')+'</div>';
+    h += S.donations.length ? S.donations.slice(0,5).map(function(d){ return donRow(d); }).join('') : '<div class="empty" style="padding-top:8px">'+t('还没有供养记录。点上面的按钮开始。','No records yet. Tap the button above to start.')+'</div>';
     return h;
   },
 
@@ -4950,6 +4961,13 @@ document.addEventListener('click', function(e){
     case 'vRot': if (S.vw) { S.vw.rot = ((S.vw.rot || 0) + 90) % 360; renderViewer(); } break;
     case 'vRotNo': if (S.vw) { S.vw.rot = 0; renderViewer(); } break;
     case 'vRotSave': saveRotation(); break;
+    case 'rpView': {
+      const pids = Array.prototype.map.call(document.querySelectorAll('.rp img[data-pid]'), function(im){ return im.getAttribute('data-pid'); })
+        .filter(function(p, k, a){ return a.indexOf(p) === k; });
+      openViewer(pids, Math.max(0, pids.indexOf(el.getAttribute('data-pid'))), false, function(k){
+        const it = (S.items || []).filter(function(x){ return (x.photos || []).indexOf(pids[k]) >= 0; })[0]; return it ? it.id : null; });
+      break;
+    }
     case 'rotTile': rotateTile(Number(el.getAttribute('data-i'))); break;
     case 'vNav': viewerGo(S.vw.i + Number(el.getAttribute('data-d'))); break;
     case 'vZoom': { const sc = el.closest('.vsc'); if (!sc) break; const on = !sc.classList.contains('zoom'); sc.classList.toggle('zoom', on);
